@@ -8,8 +8,7 @@
   Title Update 8, checks both and unpacks the game. The disc image is read
   where it is, without a second 7.8 GB copy.
 - VR Mods Hub 0.2.0 or newer installs, updates and starts the game with its
-  performance profile. INSTALL.bat and INSTALL.sh install a build of your own
-  from a PC.
+  performance profile. INSTALL.bat and INSTALL.sh install it from a PC.
 - 72 Hz with Application SpaceWarp at a fixed 80 % draw distance. Objects
   behind walls are skipped to keep turning smooth.
 - Swimming with arm strokes, diving, climbing out of the water, ladders hand

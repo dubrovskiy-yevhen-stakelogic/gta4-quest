@@ -1,0 +1,3 @@
+version=0.1.0
+file=VRMods-gta4-quest-0.1.0.vrmod
+sha256=0e960d040b552ded61ad9d9ed95e300f18837eadd951888ecfa2406d159a2d0d

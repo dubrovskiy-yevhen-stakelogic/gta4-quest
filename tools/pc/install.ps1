@@ -2,7 +2,8 @@
 Installs GTA IV VR on a Quest 3 or Quest 3S from Windows: the app, your disc image and Title Update 8.
 Run INSTALL.bat. Run it again later to update the app. Saves and settings stay.
 
-  -Apk <file>        Use this APK. Without it: gta4-quest-*.apk next to INSTALL.bat, then a local build.
+  -Apk <file>        Use this APK. Without it: gta4-quest-*.apk next to INSTALL.bat, then a local build,
+                     then the release named in release.txt, downloaded from GitHub.
   -Iso <file>        Your GTA IV disc image (Xbox 360, USA). -Update <file>: your Title Update 8 package.
   -Reinstall         Send the game files again even when the game is installed.
   -Serial <id>       Choose the headset when several are connected.
@@ -44,7 +45,37 @@ function Find-Apk {
     if ($near) { return $near.FullName }
     $built = Join-Path $root 'os\android\app\build\outputs\apk\debug\app-debug.apk'
     if (Test-Path -LiteralPath $built -PathType Leaf) { return $built }
-    throw 'No APK here. Build it with BUILD.bat, or install GTA IV VR with VR Mods Hub in the headset.'
+    return Get-ReleaseApk
+}
+
+# The release is a .vrmod file: a ZIP with the signed app that VR Mods Hub installs too.
+function Get-ReleaseApk {
+    $release = @{}
+    foreach ($line in Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release.txt')) {
+        if ($line -match '^(\w+)=(\S+)') { $release[$Matches[1]] = $Matches[2] }
+    }
+    $pack = Join-Path $WorkDir $release.file
+    foreach ($folder in @($root, (Join-Path $env:USERPROFILE 'Downloads'))) {
+        $near = Join-Path $folder $release.file
+        if ((Test-Path -LiteralPath $near -PathType Leaf) -and (Get-FileHash -Algorithm SHA256 -LiteralPath $near).Hash -eq $release.sha256) { $pack = $near; break }
+    }
+    Write-Step "Getting GTA IV VR $($release.version)"
+    Write-Host "$($release.file) (about 50 MB)"
+    try {
+        Save-VerifiedDownload -Uri "https://github.com/dubrovskiy-yevhen-stakelogic/gta4-quest/releases/download/v$($release.version)/$($release.file)" -Path $pack -Sha256 $release.sha256
+    }
+    catch { throw "The app could not be downloaded from GitHub: $($_.Exception.Message)`nDownload $($release.file) in a browser, put it next to INSTALL.bat and run this file again." }
+    $target = Join-Path $WorkDir "gta4-quest-$($release.version).apk"
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($pack)
+    try {
+        $entries = @($zip.Entries | Where-Object { $_.Name -like '*.apk' })
+        if ($entries.Count -ne 1) { throw "$($release.file) does not contain the app." }
+        New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $target, $true)
+    }
+    finally { $zip.Dispose() }
+    return $target
 }
 
 function Find-Input($Item, [string]$Given) {

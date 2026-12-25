@@ -4,7 +4,8 @@
 #
 #   ./INSTALL.sh [--apk FILE] [--iso FILE] [--update FILE] [--serial ID] [--boost-only]
 #
-# Needs adb (Android Platform Tools). Without --apk it uses gta4-quest-*.apk next to this file, then a local build.
+# Needs adb (Android Platform Tools), curl and unzip. Without --apk it uses gta4-quest-*.apk next to this file,
+# then a local build, then the release named in tools/pc/release.txt, downloaded from GitHub.
 set -euo pipefail
 cd "$(dirname "$0")"
 PKG=io.github.gta4.quest
@@ -44,7 +45,23 @@ if [ -n "$boost_only" ]; then boost; exit; fi
 if [ -z "$apk" ]; then apk=$(ls -t gta4-quest-*.apk 2>/dev/null | head -1 || true); fi
 built=os/android/app/build/outputs/apk/debug/app-debug.apk
 if [ -z "$apk" ] && [ -f "$built" ]; then apk=$built; fi
-[ -n "$apk" ] || die "No APK here. Build it with BUILD.sh, or install GTA IV VR with VR Mods Hub in the headset."
+if [ -z "$apk" ]; then
+  # The release is a .vrmod file: a ZIP with the signed app that VR Mods Hub installs too.
+  rel() { sed -n "s/^$1=//p" tools/pc/release.txt | tr -d '\r'; }
+  version=$(rel version) pack=$(rel file) pack_sha=$(rel sha256)
+  work=${XDG_CACHE_HOME:-$HOME/.cache}/gta4-quest; mkdir -p "$work"
+  command -v unzip >/dev/null || die "unzip was not found. Install it and run this file again."
+  if [ -f "$pack" ] && [ "$(sha "$pack")" = "$pack_sha" ]; then cp "$pack" "$work/$pack"; fi
+  if [ ! -f "$work/$pack" ] || [ "$(sha "$work/$pack")" != "$pack_sha" ]; then
+    echo "Downloading $pack (about 50 MB)..."
+    curl -fL --retry 3 -o "$work/$pack.part" "https://github.com/dubrovskiy-yevhen-stakelogic/gta4-quest/releases/download/v$version/$pack" ||
+      die "The app could not be downloaded from GitHub. Download $pack in a browser, put it next to this file and run it again."
+    [ "$(sha "$work/$pack.part")" = "$pack_sha" ] || die "The downloaded $pack failed its SHA-256 check."
+    mv "$work/$pack.part" "$work/$pack"
+  fi
+  apk=$work/gta4-quest-$version.apk
+  unzip -p "$work/$pack" '*.apk' > "$apk"
+fi
 [ -f "$apk" ] || die "APK not found: $apk"
 
 installed=$(sh_ "[ -f $FILES/gta4-quest/game/default.xex ] && [ -d $FILES/gta4-quest/game/update ] && echo yes || true")

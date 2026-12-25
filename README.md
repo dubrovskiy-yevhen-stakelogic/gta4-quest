@@ -49,21 +49,26 @@ If the system file picker is unavailable, put the files in
 `Android/data/io.github.gta4.quest/files/install/` as `disc.iso` and
 `TU_1A581VI_000000K000000.0000000000205`, then press the same buttons.
 
-## For developers: install your own build from a PC
+## Install from a PC
 
-Players do not need this section: a release has only the `.vrmod` for VR Mods
-Hub and no APK. **INSTALL.bat** installs an app that you
-[built yourself](BUILDING.md) from the source kit.
+You can also install without the Hub.
 
-Turn on Developer Mode, connect the headset with a USB-C data cable and run
-**INSTALL.bat** (Windows) or `./INSTALL.sh` (Linux, macOS). The installer
+1. Clone this repository, or select **Code > Download ZIP** and unpack it.
+2. Turn on Developer Mode and connect the headset with a USB-C data cable.
+3. Run **INSTALL.bat** (Windows) or `./INSTALL.sh` (Linux, macOS; needs `adb`,
+   `curl` and `unzip`).
 
-- takes the APK that you built from the source kit;
+The installer
+
+- downloads the app from this repository's release and checks its SHA-256. If
+  you [built the app yourself](BUILDING.md), it takes your build;
 - asks for your disc image and Title Update 8 and checks both;
 - installs the app, sends the files and unpacks the game in the headset;
 - starts the performance helper and the game.
 
-Run the same file again to update the app. Run **GPU_BOOST.bat** (or
+To update, get the new version of this repository and run the same file again.
+The Hub and this installer use the same app, so you can switch between them and
+keep your saves. Run **GPU_BOOST.bat** (or
 `./INSTALL.sh --boost-only`) after a headset restart when you start the game
 without the Hub.
 
