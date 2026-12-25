@@ -1,0 +1,64 @@
+#version 450
+// "outside untouched" probe of the fragment resolve. On an O-FULL frame of a V6 key the shadow set's layer of one eye
+// is cleared to a MARKER (nd_taa_full_v_logic.h kNdTaaFragMark*: negative values no TAA output can take), then the V6
+// draw writes it through its render area. O-FULL (nd_taa_full_oracle.comp) compares only the area - the texels today's
+// dispatch writes; this pass checks the REST of the layer: every texel outside the area must still hold the marker bit
+// for bit (a driver that stored a tile beyond the render area with DONT_CARE / LOAD garbage would change it; on the
+// real images the next frame would read such texels through the Catmull-Rom / history-depth taps, the same for the
+// reference and the variant, so O-FULL cannot see it). It also counts texels INSIDE the area that still hold the marker
+// in some plane (the draw missed them).
+//
+// Equality is bitwise as in nd_taa_full_oracle.comp (imageLoad of RGBA16F widens the half exactly).
+// Result (std430 uint words of this slot / eye; nd_taa_full_v_logic.h kNdTaaFoW*):
+//   0..2  texels outside the area whose display / history / history depth is not the marker
+//   3     texels outside the area checked
+//   4     texels inside the area with the marker left in any plane
+//   5     0x00F4A6: the pass ran (written by the first workgroup)
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0, rgba16f) uniform readonly image2D s_disp;
+layout(set = 0, binding = 1, rgba16f) uniform readonly image2D s_hist;
+layout(set = 0, binding = 2, r32f) uniform readonly image2D s_hdepth;
+layout(set = 0, binding = 3, std430) buffer Result { uint v[8]; } res;
+
+layout(push_constant) uniform Push {
+  uint origin;      // the area's top-left x | y << 16
+  uint extent;      // its width | height << 16
+  uint size;        // the layer's width | height << 16
+  uint mark_depth;  // the R32F marker's bits
+  uvec4 mark_rgba;  // the RGBA16F marker, each channel's float bits (exact in half)
+} pc;
+
+shared uint s_w[5];
+
+void main() {
+  const uint li = gl_LocalInvocationIndex;
+  if (li < 5u) s_w[li] = 0u;
+  memoryBarrierShared();
+  barrier();
+
+  const uvec2 size = uvec2(pc.size & 0xFFFFu, pc.size >> 16u);
+  if (all(lessThan(gl_GlobalInvocationID.xy, size))) {
+    const ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 a0 = ivec2(pc.origin & 0xFFFFu, pc.origin >> 16u);
+    const ivec2 a1 = a0 + ivec2(pc.extent & 0xFFFFu, pc.extent >> 16u);
+    const bool inside = all(greaterThanEqual(p, a0)) && all(lessThan(p, a1));
+    const bool m0 = all(equal(floatBitsToUint(imageLoad(s_disp, p)), pc.mark_rgba));
+    const bool m1 = all(equal(floatBitsToUint(imageLoad(s_hist, p)), pc.mark_rgba));
+    const bool m2 = floatBitsToUint(imageLoad(s_hdepth, p).r) == pc.mark_depth;
+    if (inside) {
+      if (m0 || m1 || m2) atomicAdd(s_w[4], 1u);
+    } else {
+      atomicAdd(s_w[3], 1u);
+      if (!m0) atomicAdd(s_w[0], 1u);
+      if (!m1) atomicAdd(s_w[1], 1u);
+      if (!m2) atomicAdd(s_w[2], 1u);
+    }
+  }
+  memoryBarrierShared();
+  barrier();
+  if (li < 5u) {
+    const uint w = s_w[li];
+    if (w != 0u) atomicAdd(res.v[li], w);
+  }
+  if (li == 0u && gl_WorkGroupID.x == 0u && gl_WorkGroupID.y == 0u) res.v[5] = 0x00F4A6u;
+}

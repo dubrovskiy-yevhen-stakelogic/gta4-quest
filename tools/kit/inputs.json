@@ -1,0 +1,2801 @@
+{
+  "dependencies": {
+    "glue/rexglue-sdk-main/thirdparty/FFmpeg": {
+      "patch": "cmake/dependency-patches/ffmpeg-ps4.patch",
+      "revision": "0604b464c7cb4ebc94940cf1f324a3b26b87717c",
+      "url": "https://github.com/wmarti/FFmpeg.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/cli11": {
+      "revision": "bfffd37e1f804ca4fae1caae106935791696b6a9",
+      "url": "https://github.com/CLIUtils/CLI11"
+    },
+    "glue/rexglue-sdk-main/thirdparty/fmt": {
+      "revision": "407c905e45ad75fc29bf0f9bb7c5c2fd3475976f",
+      "url": "https://github.com/fmtlib/fmt.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/glslang": {
+      "revision": "f4f1d8a352ca1908943aea2ad8c54b39b4879080",
+      "url": "https://github.com/KhronosGroup/glslang.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/imgui": {
+      "revision": "6d910d5487d11ca567b61c7824b0c78c569d62f0",
+      "url": "https://github.com/ocornut/imgui.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/inja": {
+      "revision": "7d1b4600b68595085a949743331c2e5673f511ea",
+      "url": "https://github.com/pantor/inja.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/libmspack": {
+      "patch": "cmake/dependency-patches/libmspack-xmem-block-padding.patch",
+      "revision": "305907723a4e7ab2018e58040059ffb5e77db837",
+      "url": "https://github.com/kyz/libmspack.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/o1heap": {
+      "revision": "388a73fd9007300e5130c5fe352d9ce3288b6dde",
+      "url": "https://github.com/pavel-kirienko/o1heap.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/sdl3": {
+      "revision": "0fb1177405bb4c35a6f0b7991744f98293ac27fc",
+      "url": "https://github.com/libsdl-org/SDL"
+    },
+    "glue/rexglue-sdk-main/thirdparty/simde": {
+      "revision": "71fd833d9666141edcd1d3c109a80e228303d8d7",
+      "url": "https://github.com/simd-everywhere/simde.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/snappy": {
+      "revision": "6af9287fbdb913f0794d0148c6aa43b58e63c8e3",
+      "url": "https://github.com/google/snappy.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/spdlog": {
+      "revision": "79524ddd08a4ec981b7fea76afd08ee05f83755d",
+      "url": "https://github.com/gabime/spdlog.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/spirv-headers": {
+      "revision": "04f10f650d514df88b76d25e83db360142c7b174",
+      "url": "https://github.com/KhronosGroup/SPIRV-Headers.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/spirv-tools": {
+      "revision": "04d0b166dcd62e29509bf2aac3ca0c5ccdcb6929",
+      "url": "https://github.com/KhronosGroup/SPIRV-Tools.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/tomlplusplus": {
+      "revision": "30172438cee64926dc41fdd9c11fb3ba5b2ba9de",
+      "url": "https://github.com/marzer/tomlplusplus.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/utfcpp": {
+      "revision": "63d64de49fd6b829f7c8694df5ab2ee625cb7134",
+      "url": "https://github.com/nemtrif/utfcpp.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/volk": {
+      "revision": "0b17a763ba5643e32da1b2152f8140461b3b7345",
+      "url": "https://github.com/zeux/volk.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/vulkan-headers": {
+      "revision": "49f1a381e2aec33ef32adf4a377b5a39ec016ec4",
+      "url": "https://github.com/KhronosGroup/Vulkan-Headers.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/vulkan-memory-allocator": {
+      "revision": "1d8f600fd424278486eade7ed3e877c99f0846b1",
+      "url": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git"
+    },
+    "glue/rexglue-sdk-main/thirdparty/xxHash": {
+      "revision": "e626a72bc2321cd320e953a0ccf1584cad60f363",
+      "url": "https://github.com/Cyan4973/xxHash.git"
+    },
+    "tools/XenosRecomp/thirdparty/smol-v": {
+      "revision": "9dd54c379ac29fa148cb1b829bb939ba7381d8f4",
+      "url": "https://github.com/aras-p/smol-v"
+    },
+    "tools/XenosRecomp/thirdparty/zstd": {
+      "revision": "f7a8bb1263448e5028aceeba606a08fe3809550f",
+      "url": "https://github.com/facebook/zstd.git"
+    }
+  },
+  "localInputs": {
+    "assets/aes_key.bin": {
+      "sha256": "41c72ce6f112a278b89f42cd34fb9de38074de03cda89d367cef381d087a27ec",
+      "source": "LibertyRecompLib/aes_key.bin",
+      "text": false
+    },
+    "assets/font_atlases/font1.png": {
+      "sha256": "dda96310580d417e8365772cdb22ea5c231cb646ce7a7cc584b3a2ccacc51433",
+      "source": "LibertyRecompLib/font_atlases/font1.png",
+      "text": false
+    },
+    "assets/font_atlases/font2.png": {
+      "sha256": "a4b871ac9824a180c9c3ca634e3f9525b3391e31f06d9cc175450f6b2d0399db",
+      "source": "LibertyRecompLib/font_atlases/font2.png",
+      "text": false
+    },
+    "assets/font_atlases/font3.png": {
+      "sha256": "52cd23b63df65557ba9e1e479de9d75fbe350098e718ac100131664305de72f9",
+      "source": "LibertyRecompLib/font_atlases/font3.png",
+      "text": false
+    },
+    "assets/font_atlases/manifest.json": {
+      "sha256": "dce513262de35f5fca25203abf7603563f32d7f79f52fa8b7f8701215947401c",
+      "source": "LibertyRecompLib/font_atlases/manifest.json",
+      "text": true
+    },
+    "assets/font_atlases/tbogt/font1.png": {
+      "sha256": "dda96310580d417e8365772cdb22ea5c231cb646ce7a7cc584b3a2ccacc51433",
+      "source": "LibertyRecompLib/font_atlases/tbogt/font1.png",
+      "text": false
+    },
+    "assets/font_atlases/tbogt/font2.png": {
+      "sha256": "f08ae7eaf72f10dc53a4a9640ee785bd6d41151f3a311fa4710b78da2ffc9b0f",
+      "source": "LibertyRecompLib/font_atlases/tbogt/font2.png",
+      "text": false
+    },
+    "assets/font_atlases/tbogt/font3.png": {
+      "sha256": "7d02932937c8dc7e1b12f66f32500f496e4703e057e3243761654871035afaf8",
+      "source": "LibertyRecompLib/font_atlases/tbogt/font3.png",
+      "text": false
+    },
+    "assets/font_atlases/tbogt/manifest.json": {
+      "sha256": "baee92311c95680232c2c231b131e6c7c112fcc834d485e3cde67e35db3be720",
+      "source": "LibertyRecompLib/font_atlases/tbogt/manifest.json",
+      "text": true
+    },
+    "assets/font_atlases/tlad/font1.png": {
+      "sha256": "dda96310580d417e8365772cdb22ea5c231cb646ce7a7cc584b3a2ccacc51433",
+      "source": "LibertyRecompLib/font_atlases/tlad/font1.png",
+      "text": false
+    },
+    "assets/font_atlases/tlad/font2.png": {
+      "sha256": "a4b871ac9824a180c9c3ca634e3f9525b3391e31f06d9cc175450f6b2d0399db",
+      "source": "LibertyRecompLib/font_atlases/tlad/font2.png",
+      "text": false
+    },
+    "assets/font_atlases/tlad/font3.png": {
+      "sha256": "4fd9c60ed10784e36d17640e15d8b25368f7a9b6bea99dd76034953fdbabf330",
+      "source": "LibertyRecompLib/font_atlases/tlad/font3.png",
+      "text": false
+    },
+    "assets/font_atlases/tlad/manifest.json": {
+      "sha256": "8fb840e0204f64b5d65cf18f5fe8cfee468294a3c23fe10b2fb5fba1b0c432f3",
+      "source": "LibertyRecompLib/font_atlases/tlad/manifest.json",
+      "text": true
+    },
+    "assets/private/button_prompts/ps3/buttons_360.xtd": {
+      "sha256": "501de8b31f4273c02dfabaa117988574d326d645d3a865efd7a6ce814c9895d2",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/buttons_360.xtd",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/a_butt.dds": {
+      "sha256": "2415ed5b3c1258770878ed483883be643ce0d85a4330772e8af6d235debcdd9f",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/a_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/arrow_down_pc.dds": {
+      "sha256": "525da9f5b341e57f9ac6531b0fc8caa22da89b59ba2ae4f4f9ab0610c0fc49b4",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/arrow_down_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/arrow_left_pc.dds": {
+      "sha256": "5732fc1c4db9f7a45a172178bec08c200b5e7c26ce550a95bde9e48f2a61ab38",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/arrow_left_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/arrow_right_pc.dds": {
+      "sha256": "985b28585d70fd7fc18033e114447ede80a74b32dcbbfab1e41706b189cd03b0",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/arrow_right_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/arrow_up_pc.dds": {
+      "sha256": "b6cd5ca9cd4eebdd105ab36f9bc7a48a7c15949cbf4e487b1f6bdfe8aa44b909",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/arrow_up_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/b_butt.dds": {
+      "sha256": "383e20f3b71dfdf95b28df7a3195007749e87e15d8612994067538a8dda13235",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/b_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/back_butt.dds": {
+      "sha256": "1229c4f7ed0aa3cf05bd3cc60ecd058e2bd1f9577b90611cb79393df717c50a9",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/back_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/controller.dds": {
+      "sha256": "09ff8db74bd41808fbb002ecdd990d7b568dbc7679c865f97fc8e9b618787acf",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/controller.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/controller_clean.dds": {
+      "sha256": "c1feed68caac23c38ac91e265f3f141c4e833a1033822d3012a7d1ed16013b26",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/controller_clean.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/down_arrow.dds": {
+      "sha256": "eb243a54cc3dfcec2cb29afdc0ad50cef645f80ddddf3ff2a5ec44839eac2da9",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/down_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/dpad_all.dds": {
+      "sha256": "fab9139796d97af5b3ad0384adc35bd02e8877603511cbce602dfcfa53ca3148",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/dpad_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/dpad_down.dds": {
+      "sha256": "279a7f2f451de6b1597491713b7f9f542db91a46790cd8a014d9a63fefd160d4",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/dpad_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/dpad_left.dds": {
+      "sha256": "b59bfa64336dc62f5ef5603b8d91eab68953accc77468f9e185941e661a9b651",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/dpad_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/dpad_leftright.dds": {
+      "sha256": "b0d997ddfe165b54c517097a7c471ab711d8a8f191e3ff18bebc8eef16661641",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/dpad_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/dpad_none.dds": {
+      "sha256": "b7c62775b58b24fd507b938ce18773b12e26e8fc430dfadb0bba0d3785bd7954",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/dpad_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/dpad_right.dds": {
+      "sha256": "99aab7aecc4884d72e815f414cab1990f6c62597c72d41f91e965909ef7e7de4",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/dpad_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/dpad_up.dds": {
+      "sha256": "2f85bd8ea567ab09f8e1b04e269d34dc4be7eaa3b9f22fa28487b7866a58e664",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/dpad_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/dpad_updown.dds": {
+      "sha256": "ee39caf65d990912002fe19eb511658b463b117cb9a43f530458212e159aecd8",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/dpad_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/key_end.dds": {
+      "sha256": "2c30065769534e9fdaf432bd22eeb6be844cdea4affd6916a7b867302a0b5544",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/key_end.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/key_middle.dds": {
+      "sha256": "4dcb7788d828907f3e56d30a353c12a8196a10fdf817894bebf221881805c85a",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/key_middle.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lb_butt.dds": {
+      "sha256": "52ea57da07e01fa2686d7f2f06ee5d23031c90a46010a38463b04fde8b42d497",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/left_arrow.dds": {
+      "sha256": "21f9c387d6ab0133e57f033ae292b59204afa0dc8cbf644009ebaeb6bfde942f",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/left_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lstick_all.dds": {
+      "sha256": "5b855db411e582d947a9314cecd69e10002d76b435d2a4046abe6f54e3195fbc",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lstick_down.dds": {
+      "sha256": "a75fe675449e33ba8c506b03b13a9f87813c583eac07ca97c466cc555ba76094",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lstick_left.dds": {
+      "sha256": "1c5a01461ec5b6969bc9fa81a5464de273f31f51c3bab170224a5c4ae79ea3cc",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lstick_leftright.dds": {
+      "sha256": "bf96905fab69e1686e2909cd5b11b52ea949b1bcd6f2dcec693b8d78032c767e",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lstick_none.dds": {
+      "sha256": "725d24dea7a3c52f85859aee34a552223143e0ef3a2fb2bea97e32a09312061c",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lstick_right.dds": {
+      "sha256": "4686a1c09dfdc90a01504aa4eb47925773016b7bedf3d087672e57cf3e31c753",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lstick_up.dds": {
+      "sha256": "7234de74714cd4258e75cfe7da2b35689158741191dc95d8176496b41d4b0897",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lstick_updown.dds": {
+      "sha256": "19b4951301e2c5ccf55dc558bad2c5da0ba4686d240ae9ed36dff4eb82abc23d",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/lt_butt.dds": {
+      "sha256": "9d6b64b92f8597380e7e1f9d0887ca5be51dd47a6c3ec858d35a9aa96f23a8eb",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/lt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rb_butt.dds": {
+      "sha256": "3bf3a730d8a682c4aa0c930371ac958323c3c6c53f423421265ab5bf26ede3da",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/right_arrow.dds": {
+      "sha256": "6222a5f0ddad7e22638154e94931c96bbc5c311207c7891888d1135888aa3511",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/right_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rstick_all.dds": {
+      "sha256": "66758564ecf83372be245aea8bed69707194801bca6f95b5aa85ce0e62dd7f49",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rstick_down.dds": {
+      "sha256": "7b261263ccfd266354a72fd7baade6ddd505203e0679e7dc634e345db0260796",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rstick_left.dds": {
+      "sha256": "ce5937f5df1f2e1bc2ecfc903eaf85b5eaac50126e899c4f3a97f0d43580e0cb",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rstick_leftright.dds": {
+      "sha256": "9757df23053ba982432e9e8d4c7c098bd736680049ff1cae34cfe9650b7d12fe",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rstick_none.dds": {
+      "sha256": "27ed499f03f5c503a3a75fe77db8c9f0d082cd90b47d0aea857587fec45b4f44",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rstick_right.dds": {
+      "sha256": "9377f84e8562cb47b938e07bf10bca821685224a2fc953536085ed0363f16e2c",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rstick_up.dds": {
+      "sha256": "596eb07f496153db8bada4e11bcb1204869dd182794868c9f2fe92ee6a753325",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rstick_updown.dds": {
+      "sha256": "fb190294e67e3d20f967c7de9c1fae755190ed5266a6002c3f2a4652eb800325",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/rt_butt.dds": {
+      "sha256": "310a9eb26ffc7d56ead4232db4e6d97c8f3a871b6c03831fc4cb078c9be7f951",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/rt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/start_butt.dds": {
+      "sha256": "0725e33fb39084d3c5a1bc00fe5e3083ec316cad870cfb6c7fc527fb51f13c02",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/start_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/up_arrow.dds": {
+      "sha256": "b82c9bb97a7039919359f1490971d552f481985bb68ee542be234ef58f8110d8",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/up_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/x_butt.dds": {
+      "sha256": "54f728f5b1e5f61d954720bc6e799e479fead8799cd069558185f390d570f683",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/x_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/dds_textures/y_butt.dds": {
+      "sha256": "2bc5caca3a7c3f7e7109eb2d11c2e7df54af00d5971137b6b961faaa7b51b9a6",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/dds_textures/y_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps3/texture_mapping.json": {
+      "sha256": "3ea57f4575cc40f9b5a42bacd814448ef5ddbdc3a1f79b9fc49f5f13057a82b1",
+      "source": "LibertyRecompLib/private/button_prompts/ps3/texture_mapping.json",
+      "text": true
+    },
+    "assets/private/button_prompts/ps4/buttons_360.xtd": {
+      "sha256": "352d5c1e0a9c6c2c8c82a297dea4957b7db1d753154835d2aadcc2be3b138209",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/buttons_360.xtd",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/a_butt.dds": {
+      "sha256": "2415ed5b3c1258770878ed483883be643ce0d85a4330772e8af6d235debcdd9f",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/a_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/arrow_down_pc.dds": {
+      "sha256": "525da9f5b341e57f9ac6531b0fc8caa22da89b59ba2ae4f4f9ab0610c0fc49b4",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/arrow_down_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/arrow_left_pc.dds": {
+      "sha256": "5732fc1c4db9f7a45a172178bec08c200b5e7c26ce550a95bde9e48f2a61ab38",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/arrow_left_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/arrow_right_pc.dds": {
+      "sha256": "985b28585d70fd7fc18033e114447ede80a74b32dcbbfab1e41706b189cd03b0",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/arrow_right_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/arrow_up_pc.dds": {
+      "sha256": "b6cd5ca9cd4eebdd105ab36f9bc7a48a7c15949cbf4e487b1f6bdfe8aa44b909",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/arrow_up_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/b_butt.dds": {
+      "sha256": "383e20f3b71dfdf95b28df7a3195007749e87e15d8612994067538a8dda13235",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/b_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/back_butt.dds": {
+      "sha256": "a47efda09350eda9e0ec166b6136e9824fc9a99f4708f6bad876f5a5ee4c86ba",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/back_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/controller.dds": {
+      "sha256": "8c04caa125c068aa5b20bf3ec390bcc45928d29bd162668da1eec15c4a627b48",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/controller.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/controller_clean.dds": {
+      "sha256": "a04574cff1983886733c0002139a2bf13cc480da211516da83fe3ed83024367d",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/controller_clean.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/down_arrow.dds": {
+      "sha256": "eb243a54cc3dfcec2cb29afdc0ad50cef645f80ddddf3ff2a5ec44839eac2da9",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/down_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/dpad_all.dds": {
+      "sha256": "fab9139796d97af5b3ad0384adc35bd02e8877603511cbce602dfcfa53ca3148",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/dpad_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/dpad_down.dds": {
+      "sha256": "279a7f2f451de6b1597491713b7f9f542db91a46790cd8a014d9a63fefd160d4",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/dpad_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/dpad_left.dds": {
+      "sha256": "b59bfa64336dc62f5ef5603b8d91eab68953accc77468f9e185941e661a9b651",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/dpad_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/dpad_leftright.dds": {
+      "sha256": "b0d997ddfe165b54c517097a7c471ab711d8a8f191e3ff18bebc8eef16661641",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/dpad_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/dpad_none.dds": {
+      "sha256": "b7c62775b58b24fd507b938ce18773b12e26e8fc430dfadb0bba0d3785bd7954",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/dpad_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/dpad_right.dds": {
+      "sha256": "99aab7aecc4884d72e815f414cab1990f6c62597c72d41f91e965909ef7e7de4",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/dpad_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/dpad_up.dds": {
+      "sha256": "2f85bd8ea567ab09f8e1b04e269d34dc4be7eaa3b9f22fa28487b7866a58e664",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/dpad_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/dpad_updown.dds": {
+      "sha256": "ee39caf65d990912002fe19eb511658b463b117cb9a43f530458212e159aecd8",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/dpad_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/key_end.dds": {
+      "sha256": "2c30065769534e9fdaf432bd22eeb6be844cdea4affd6916a7b867302a0b5544",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/key_end.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/key_middle.dds": {
+      "sha256": "4dcb7788d828907f3e56d30a353c12a8196a10fdf817894bebf221881805c85a",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/key_middle.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lb_butt.dds": {
+      "sha256": "450907f7accc2034b1a2ff5e9f4eb987b56e0d12160904e7d32cb4fe49ec2165",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/left_arrow.dds": {
+      "sha256": "21f9c387d6ab0133e57f033ae292b59204afa0dc8cbf644009ebaeb6bfde942f",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/left_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lstick_all.dds": {
+      "sha256": "5b855db411e582d947a9314cecd69e10002d76b435d2a4046abe6f54e3195fbc",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lstick_down.dds": {
+      "sha256": "a75fe675449e33ba8c506b03b13a9f87813c583eac07ca97c466cc555ba76094",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lstick_left.dds": {
+      "sha256": "1c5a01461ec5b6969bc9fa81a5464de273f31f51c3bab170224a5c4ae79ea3cc",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lstick_leftright.dds": {
+      "sha256": "bf96905fab69e1686e2909cd5b11b52ea949b1bcd6f2dcec693b8d78032c767e",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lstick_none.dds": {
+      "sha256": "725d24dea7a3c52f85859aee34a552223143e0ef3a2fb2bea97e32a09312061c",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lstick_right.dds": {
+      "sha256": "4686a1c09dfdc90a01504aa4eb47925773016b7bedf3d087672e57cf3e31c753",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lstick_up.dds": {
+      "sha256": "7234de74714cd4258e75cfe7da2b35689158741191dc95d8176496b41d4b0897",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lstick_updown.dds": {
+      "sha256": "19b4951301e2c5ccf55dc558bad2c5da0ba4686d240ae9ed36dff4eb82abc23d",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/lt_butt.dds": {
+      "sha256": "60426d05716b193ceeb91b9f2fa5891f013bc2641084927039eacc02823cb517",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/lt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rb_butt.dds": {
+      "sha256": "244e339f018f55945a8d6a9c400eba34a31f80ae36acfabcd5739a5046278051",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/right_arrow.dds": {
+      "sha256": "6222a5f0ddad7e22638154e94931c96bbc5c311207c7891888d1135888aa3511",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/right_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rstick_all.dds": {
+      "sha256": "66758564ecf83372be245aea8bed69707194801bca6f95b5aa85ce0e62dd7f49",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rstick_down.dds": {
+      "sha256": "7b261263ccfd266354a72fd7baade6ddd505203e0679e7dc634e345db0260796",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rstick_left.dds": {
+      "sha256": "ce5937f5df1f2e1bc2ecfc903eaf85b5eaac50126e899c4f3a97f0d43580e0cb",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rstick_leftright.dds": {
+      "sha256": "9757df23053ba982432e9e8d4c7c098bd736680049ff1cae34cfe9650b7d12fe",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rstick_none.dds": {
+      "sha256": "27ed499f03f5c503a3a75fe77db8c9f0d082cd90b47d0aea857587fec45b4f44",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rstick_right.dds": {
+      "sha256": "9377f84e8562cb47b938e07bf10bca821685224a2fc953536085ed0363f16e2c",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rstick_up.dds": {
+      "sha256": "596eb07f496153db8bada4e11bcb1204869dd182794868c9f2fe92ee6a753325",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rstick_updown.dds": {
+      "sha256": "fb190294e67e3d20f967c7de9c1fae755190ed5266a6002c3f2a4652eb800325",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/rt_butt.dds": {
+      "sha256": "fbe338e0133f580db961ecfbdee3cf7a18a1abd00598a372e9ed61efaacc93af",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/rt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/start_butt.dds": {
+      "sha256": "03c95610681b18226fe197fa2b093e1759d51a4d570ef31c03516d3a586d5b96",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/start_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/up_arrow.dds": {
+      "sha256": "b82c9bb97a7039919359f1490971d552f481985bb68ee542be234ef58f8110d8",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/up_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/x_butt.dds": {
+      "sha256": "54f728f5b1e5f61d954720bc6e799e479fead8799cd069558185f390d570f683",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/x_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/dds_textures/y_butt.dds": {
+      "sha256": "2bc5caca3a7c3f7e7109eb2d11c2e7df54af00d5971137b6b961faaa7b51b9a6",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/dds_textures/y_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps4/texture_mapping.json": {
+      "sha256": "17acf2dd085dccf167d56024d80063a7711ad54f63088fe77754e252ecb6e37f",
+      "source": "LibertyRecompLib/private/button_prompts/ps4/texture_mapping.json",
+      "text": true
+    },
+    "assets/private/button_prompts/ps5/buttons_360.xtd": {
+      "sha256": "d10a29b873264ce3f940d6462cc22451369689f306ba5e8b1c5470f5b2478c0b",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/buttons_360.xtd",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/a_butt.dds": {
+      "sha256": "271443dd70cc34c9105a1a1a780b6fb53ec8859626d98919252b1dea50b5dbc2",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/a_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/arrow_down_pc.dds": {
+      "sha256": "525da9f5b341e57f9ac6531b0fc8caa22da89b59ba2ae4f4f9ab0610c0fc49b4",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/arrow_down_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/arrow_left_pc.dds": {
+      "sha256": "5732fc1c4db9f7a45a172178bec08c200b5e7c26ce550a95bde9e48f2a61ab38",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/arrow_left_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/arrow_right_pc.dds": {
+      "sha256": "985b28585d70fd7fc18033e114447ede80a74b32dcbbfab1e41706b189cd03b0",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/arrow_right_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/arrow_up_pc.dds": {
+      "sha256": "b6cd5ca9cd4eebdd105ab36f9bc7a48a7c15949cbf4e487b1f6bdfe8aa44b909",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/arrow_up_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/b_butt.dds": {
+      "sha256": "8be6d5d004072c15b33b148702b591253846137a76632b50bac959fc6cd61cab",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/b_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/back_butt.dds": {
+      "sha256": "d962b807abd91170b4167c6344c1a226534f7d9176323ff68941b6bc87458e1c",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/back_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/controller.dds": {
+      "sha256": "26aea8c483a87f1a476659fd4da7ae47bc5162f982019bc2bc801cbbdd524e18",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/controller.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/controller_clean.dds": {
+      "sha256": "abacab69b644e0c79a547224a2ea35f8ffd350dde798192cf3178d8063e5fffa",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/controller_clean.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/down_arrow.dds": {
+      "sha256": "eb243a54cc3dfcec2cb29afdc0ad50cef645f80ddddf3ff2a5ec44839eac2da9",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/down_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/dpad_all.dds": {
+      "sha256": "e539072f27fc2ed9609a3506a602ff13150a3cea225f95b96b0d4c4dada4f6e6",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/dpad_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/dpad_down.dds": {
+      "sha256": "8d47365f9ee751efa965af5bf63802c22ebf04d706f362d9e82ab86a79f4ce1d",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/dpad_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/dpad_left.dds": {
+      "sha256": "cb138ec66edadc093ded6dd4b1954fec3d38a1c8a45e362f07b9d9bda012d4b8",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/dpad_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/dpad_leftright.dds": {
+      "sha256": "bef809fccf7b76ae39fcf7bbe680522f9072eecab17bdc3f01981f2ff4e9eb72",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/dpad_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/dpad_none.dds": {
+      "sha256": "0d09f5e8ccaefe29253ba3f96e885186e3b94c33ae8c439a289d43c0d08eb357",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/dpad_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/dpad_right.dds": {
+      "sha256": "f23ac9518534faf198e1efd2993008984b1ef3d8f66537d582dfec4c0326ccd7",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/dpad_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/dpad_up.dds": {
+      "sha256": "66c2b75d019a2ba0f8c2750dbcefca1e1bb7ebdf93f725a4b11dae53c2136d21",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/dpad_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/dpad_updown.dds": {
+      "sha256": "4c2e270ad690514e69649ba567a2d8bb0d222fce617f71e308c6f291bb1e446f",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/dpad_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/key_end.dds": {
+      "sha256": "2c30065769534e9fdaf432bd22eeb6be844cdea4affd6916a7b867302a0b5544",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/key_end.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/key_middle.dds": {
+      "sha256": "4dcb7788d828907f3e56d30a353c12a8196a10fdf817894bebf221881805c85a",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/key_middle.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lb_butt.dds": {
+      "sha256": "c7c92c4bcc2fac2e9bf2d7bf19b7a573231d83d5d225f887adc5b1bf6b10f81f",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/left_arrow.dds": {
+      "sha256": "21f9c387d6ab0133e57f033ae292b59204afa0dc8cbf644009ebaeb6bfde942f",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/left_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lstick_all.dds": {
+      "sha256": "5b855db411e582d947a9314cecd69e10002d76b435d2a4046abe6f54e3195fbc",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lstick_down.dds": {
+      "sha256": "a75fe675449e33ba8c506b03b13a9f87813c583eac07ca97c466cc555ba76094",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lstick_left.dds": {
+      "sha256": "1c5a01461ec5b6969bc9fa81a5464de273f31f51c3bab170224a5c4ae79ea3cc",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lstick_leftright.dds": {
+      "sha256": "bf96905fab69e1686e2909cd5b11b52ea949b1bcd6f2dcec693b8d78032c767e",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lstick_none.dds": {
+      "sha256": "725d24dea7a3c52f85859aee34a552223143e0ef3a2fb2bea97e32a09312061c",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lstick_right.dds": {
+      "sha256": "4686a1c09dfdc90a01504aa4eb47925773016b7bedf3d087672e57cf3e31c753",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lstick_up.dds": {
+      "sha256": "7234de74714cd4258e75cfe7da2b35689158741191dc95d8176496b41d4b0897",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lstick_updown.dds": {
+      "sha256": "19b4951301e2c5ccf55dc558bad2c5da0ba4686d240ae9ed36dff4eb82abc23d",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/lt_butt.dds": {
+      "sha256": "2215471197d79619e1a6869ea2e727e41b869a76ad7e97d41f4277a6805cad6f",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/lt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rb_butt.dds": {
+      "sha256": "1fa57ee5c1744219f23ebce69696c3a6cabebd73232f10ca13bc46d93a9cdc58",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/right_arrow.dds": {
+      "sha256": "6222a5f0ddad7e22638154e94931c96bbc5c311207c7891888d1135888aa3511",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/right_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rstick_all.dds": {
+      "sha256": "66758564ecf83372be245aea8bed69707194801bca6f95b5aa85ce0e62dd7f49",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rstick_down.dds": {
+      "sha256": "7b261263ccfd266354a72fd7baade6ddd505203e0679e7dc634e345db0260796",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rstick_left.dds": {
+      "sha256": "ce5937f5df1f2e1bc2ecfc903eaf85b5eaac50126e899c4f3a97f0d43580e0cb",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rstick_leftright.dds": {
+      "sha256": "9757df23053ba982432e9e8d4c7c098bd736680049ff1cae34cfe9650b7d12fe",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rstick_none.dds": {
+      "sha256": "27ed499f03f5c503a3a75fe77db8c9f0d082cd90b47d0aea857587fec45b4f44",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rstick_right.dds": {
+      "sha256": "9377f84e8562cb47b938e07bf10bca821685224a2fc953536085ed0363f16e2c",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rstick_up.dds": {
+      "sha256": "596eb07f496153db8bada4e11bcb1204869dd182794868c9f2fe92ee6a753325",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rstick_updown.dds": {
+      "sha256": "fb190294e67e3d20f967c7de9c1fae755190ed5266a6002c3f2a4652eb800325",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/rt_butt.dds": {
+      "sha256": "d6815b62ee29ad09248162529d7f01b35c388c90f24359e2aeea2784337c818c",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/rt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/start_butt.dds": {
+      "sha256": "c6bfe53e2ba6c3c94dd07b7426f5d124f43c98d29768d4ba7e595b5022a602f5",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/start_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/up_arrow.dds": {
+      "sha256": "b82c9bb97a7039919359f1490971d552f481985bb68ee542be234ef58f8110d8",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/up_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/x_butt.dds": {
+      "sha256": "e7aedf6a396fafda15f6073fa785f3589c690a523428bad683f18d7c7b27f714",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/x_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/dds_textures/y_butt.dds": {
+      "sha256": "36f756c6956367cc6d6a3985248a401387ad45fdce7f58c291ebda3511eb4acc",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/dds_textures/y_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/ps5/texture_mapping.json": {
+      "sha256": "a0ec1dfd33cae590a45724fdeef813c11dccb8985c6a8a4bd7e77b623b3fa092",
+      "source": "LibertyRecompLib/private/button_prompts/ps5/texture_mapping.json",
+      "text": true
+    },
+    "assets/private/button_prompts/steam_controller/buttons_360.xtd": {
+      "sha256": "63863493486369a85c0a01bfeff55c66a67d794a62fbf75a755ca144729200a6",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/buttons_360.xtd",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/a_butt.dds": {
+      "sha256": "d579bd8c56fa8a95b70785783c2276d40e33247e3677f8456eb2622a82d01c37",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/a_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/arrow_down_pc.dds": {
+      "sha256": "525da9f5b341e57f9ac6531b0fc8caa22da89b59ba2ae4f4f9ab0610c0fc49b4",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/arrow_down_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/arrow_left_pc.dds": {
+      "sha256": "5732fc1c4db9f7a45a172178bec08c200b5e7c26ce550a95bde9e48f2a61ab38",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/arrow_left_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/arrow_right_pc.dds": {
+      "sha256": "985b28585d70fd7fc18033e114447ede80a74b32dcbbfab1e41706b189cd03b0",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/arrow_right_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/arrow_up_pc.dds": {
+      "sha256": "b6cd5ca9cd4eebdd105ab36f9bc7a48a7c15949cbf4e487b1f6bdfe8aa44b909",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/arrow_up_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/b_butt.dds": {
+      "sha256": "142f7ad5575adb18a91147ff62692b0ade0bec60b6e24b318340afc2e24b28d3",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/b_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/back_butt.dds": {
+      "sha256": "eddc624ac559c01cf4572a0807f4c443ec3bfb94ff4ab783169454c060ba358d",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/back_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/controller.dds": {
+      "sha256": "0dd8ff37310f305a94237c1bb66fbaa8b385fbec43d82af39bfb9d2c35318be1",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/controller.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/controller_clean.dds": {
+      "sha256": "f123972c4d5f6f07e25a80b402628a01d7a340dae9e1f2905f9e012d2120b7eb",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/controller_clean.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/down_arrow.dds": {
+      "sha256": "eb243a54cc3dfcec2cb29afdc0ad50cef645f80ddddf3ff2a5ec44839eac2da9",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/down_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/dpad_all.dds": {
+      "sha256": "896fe745ff57ccd58ba04a15396d50a14765ac7178ee2dd367a265f6e3d520e9",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/dpad_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/dpad_down.dds": {
+      "sha256": "3d52e6714a39a83a9b43e9e65122fa8f39143c133653451f7115e0f1786f86aa",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/dpad_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/dpad_left.dds": {
+      "sha256": "fc440e9286c9962282cd0de98b048c3e5326a412952cb835b2abb62099dcc84c",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/dpad_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/dpad_leftright.dds": {
+      "sha256": "fd0e62b58e83030c7ad275c716ad322f7f61d70f7ed71bf266247ab9f2f59e6f",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/dpad_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/dpad_none.dds": {
+      "sha256": "fc95635f820432ddd383f2580e8135eeadaf1ec4a6b95e5eac240adee796bf98",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/dpad_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/dpad_right.dds": {
+      "sha256": "3b032308c5aab04c45ee38338c36d1319c8466124322798c1cbb63d65750b635",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/dpad_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/dpad_up.dds": {
+      "sha256": "ebac708fe8ea764734cffbcf32581e365dbf15ed563873d6188abe56ecc376e4",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/dpad_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/dpad_updown.dds": {
+      "sha256": "1eb8ce86ec37e632af1cfae85ef81e81b9f65873798c58645fcf5557a24b5dfa",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/dpad_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/key_end.dds": {
+      "sha256": "2c30065769534e9fdaf432bd22eeb6be844cdea4affd6916a7b867302a0b5544",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/key_end.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/key_middle.dds": {
+      "sha256": "4dcb7788d828907f3e56d30a353c12a8196a10fdf817894bebf221881805c85a",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/key_middle.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lb_butt.dds": {
+      "sha256": "d45bcf767d732a38c075e500c8dcac7cc074e2ff23caee1de03d2ddaffe0be84",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/left_arrow.dds": {
+      "sha256": "21f9c387d6ab0133e57f033ae292b59204afa0dc8cbf644009ebaeb6bfde942f",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/left_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lstick_all.dds": {
+      "sha256": "5b855db411e582d947a9314cecd69e10002d76b435d2a4046abe6f54e3195fbc",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lstick_down.dds": {
+      "sha256": "a75fe675449e33ba8c506b03b13a9f87813c583eac07ca97c466cc555ba76094",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lstick_left.dds": {
+      "sha256": "1c5a01461ec5b6969bc9fa81a5464de273f31f51c3bab170224a5c4ae79ea3cc",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lstick_leftright.dds": {
+      "sha256": "bf96905fab69e1686e2909cd5b11b52ea949b1bcd6f2dcec693b8d78032c767e",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lstick_none.dds": {
+      "sha256": "be89b0f35410e4b37d805394c72ba0d61514bb98e160bb268307ecb2b8d37d56",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lstick_right.dds": {
+      "sha256": "4686a1c09dfdc90a01504aa4eb47925773016b7bedf3d087672e57cf3e31c753",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lstick_up.dds": {
+      "sha256": "7234de74714cd4258e75cfe7da2b35689158741191dc95d8176496b41d4b0897",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lstick_updown.dds": {
+      "sha256": "19b4951301e2c5ccf55dc558bad2c5da0ba4686d240ae9ed36dff4eb82abc23d",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/lt_butt.dds": {
+      "sha256": "a191675b643ec210c2a03d6467d26a2dc4b90c71564a1f6e0ae29695d5c55f3f",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/lt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rb_butt.dds": {
+      "sha256": "7c84b4bdd8d80d7938f88fea259103aff7d48a3d6eb44734222e66243aff8085",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/right_arrow.dds": {
+      "sha256": "6222a5f0ddad7e22638154e94931c96bbc5c311207c7891888d1135888aa3511",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/right_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rstick_all.dds": {
+      "sha256": "66758564ecf83372be245aea8bed69707194801bca6f95b5aa85ce0e62dd7f49",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rstick_down.dds": {
+      "sha256": "7b261263ccfd266354a72fd7baade6ddd505203e0679e7dc634e345db0260796",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rstick_left.dds": {
+      "sha256": "ce5937f5df1f2e1bc2ecfc903eaf85b5eaac50126e899c4f3a97f0d43580e0cb",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rstick_leftright.dds": {
+      "sha256": "9757df23053ba982432e9e8d4c7c098bd736680049ff1cae34cfe9650b7d12fe",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rstick_none.dds": {
+      "sha256": "046020e7cdc3002798087bcc309d84475e5ca3f76cf3d87197f56c58fa5d3aca",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rstick_right.dds": {
+      "sha256": "9377f84e8562cb47b938e07bf10bca821685224a2fc953536085ed0363f16e2c",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rstick_up.dds": {
+      "sha256": "596eb07f496153db8bada4e11bcb1204869dd182794868c9f2fe92ee6a753325",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rstick_updown.dds": {
+      "sha256": "fb190294e67e3d20f967c7de9c1fae755190ed5266a6002c3f2a4652eb800325",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/rt_butt.dds": {
+      "sha256": "8eb5176c391731a056b612869a87de540db2c9ec1ba87a6ffe476b7e7dad47bd",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/rt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/start_butt.dds": {
+      "sha256": "53f96af37adcc2e5f48472ee38214259e9f0f0d4f23adf9e202216818d515265",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/start_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/up_arrow.dds": {
+      "sha256": "b82c9bb97a7039919359f1490971d552f481985bb68ee542be234ef58f8110d8",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/up_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/x_butt.dds": {
+      "sha256": "5896553d4fe5966f9cf136955d338c21aa0204356df1b1d1cc44dbe69532d274",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/x_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/dds_textures/y_butt.dds": {
+      "sha256": "839c3063f306ac90087702a8efe5cacc104d7b5afac0a513bc7d25bdc7a83edf",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/dds_textures/y_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_controller/texture_mapping.json": {
+      "sha256": "7fb145998933632c5dfd93c5b91eadaacba2f67f89183c5959290b832ee892fa",
+      "source": "LibertyRecompLib/private/button_prompts/steam_controller/texture_mapping.json",
+      "text": true
+    },
+    "assets/private/button_prompts/steam_deck/buttons_360.xtd": {
+      "sha256": "445a14e7fa40b5c0d3c1f1b9c1e73b0eaef0cf84ea298dea741257a3f1b8e407",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/buttons_360.xtd",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/a_butt.dds": {
+      "sha256": "a194ecd8f827f90889ddc2a2fc996e04ec04329e24d1cd5b0efd88d8549e3e1a",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/a_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/arrow_down_pc.dds": {
+      "sha256": "525da9f5b341e57f9ac6531b0fc8caa22da89b59ba2ae4f4f9ab0610c0fc49b4",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/arrow_down_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/arrow_left_pc.dds": {
+      "sha256": "5732fc1c4db9f7a45a172178bec08c200b5e7c26ce550a95bde9e48f2a61ab38",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/arrow_left_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/arrow_right_pc.dds": {
+      "sha256": "985b28585d70fd7fc18033e114447ede80a74b32dcbbfab1e41706b189cd03b0",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/arrow_right_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/arrow_up_pc.dds": {
+      "sha256": "b6cd5ca9cd4eebdd105ab36f9bc7a48a7c15949cbf4e487b1f6bdfe8aa44b909",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/arrow_up_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/b_butt.dds": {
+      "sha256": "9620e6d68b78cc36b26ea8bc67c243e3679d6bc037f4deb43e6b2709b4a32a14",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/b_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/back_butt.dds": {
+      "sha256": "18bdf107644b51173d36697a28e376d0ccaf6ecae30c7ef96c84ae08991ac6e6",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/back_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/controller.dds": {
+      "sha256": "c271c769f832e1b36578642273f6dc5dffafcbc5b0cfe0bb1849270d9da62a7e",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/controller.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/controller_clean.dds": {
+      "sha256": "5c4b9e6ee16f18b28fc9e61b1c3a721ccd209b61cc02b7c9c376e4113282da19",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/controller_clean.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/down_arrow.dds": {
+      "sha256": "eb243a54cc3dfcec2cb29afdc0ad50cef645f80ddddf3ff2a5ec44839eac2da9",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/down_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/dpad_all.dds": {
+      "sha256": "8c9211db6a5803a95563482c112b45e5510c4157fed29715a3d92c74858943d9",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/dpad_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/dpad_down.dds": {
+      "sha256": "4ac8aa44ffca8d038b9149babcbd30fe590e07f6beeff1d28c3a1257142979f9",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/dpad_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/dpad_left.dds": {
+      "sha256": "8dd01d12c5f6703baa992efb60686513a632e1457941fe6aaa6ff6c6561acf5c",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/dpad_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/dpad_leftright.dds": {
+      "sha256": "7fa0cf5147588fd8f3abe1aae5d48d0a9109f244d980896d91d459ccb082fff3",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/dpad_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/dpad_none.dds": {
+      "sha256": "28d335c237861517602668afa8a1b2a01885ad578931c6778e961cf4f3d6390a",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/dpad_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/dpad_right.dds": {
+      "sha256": "3022b39c01aa9e0d9856bf94f5d3b0b8f20efcfe609a4829cc1d66b6162fadbe",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/dpad_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/dpad_up.dds": {
+      "sha256": "fc2eb033515a9419b06484475bae703c7bc663880bc805b14c9da174d81e8183",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/dpad_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/dpad_updown.dds": {
+      "sha256": "9d3b344cf3beeac40e1dbb6a47a79a8d8dede9ab79ec7b6a53ef0faa639783a3",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/dpad_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/key_end.dds": {
+      "sha256": "2c30065769534e9fdaf432bd22eeb6be844cdea4affd6916a7b867302a0b5544",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/key_end.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/key_middle.dds": {
+      "sha256": "4dcb7788d828907f3e56d30a353c12a8196a10fdf817894bebf221881805c85a",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/key_middle.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lb_butt.dds": {
+      "sha256": "bcca0896f31fe946aae1bde5ec1e7da1fdb50b2ff879844319b08b37feaf5af0",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/left_arrow.dds": {
+      "sha256": "21f9c387d6ab0133e57f033ae292b59204afa0dc8cbf644009ebaeb6bfde942f",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/left_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lstick_all.dds": {
+      "sha256": "5b855db411e582d947a9314cecd69e10002d76b435d2a4046abe6f54e3195fbc",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lstick_down.dds": {
+      "sha256": "a75fe675449e33ba8c506b03b13a9f87813c583eac07ca97c466cc555ba76094",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lstick_left.dds": {
+      "sha256": "1c5a01461ec5b6969bc9fa81a5464de273f31f51c3bab170224a5c4ae79ea3cc",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lstick_leftright.dds": {
+      "sha256": "bf96905fab69e1686e2909cd5b11b52ea949b1bcd6f2dcec693b8d78032c767e",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lstick_none.dds": {
+      "sha256": "4b626fabf6bd392b9fe8183b04f36138a73e7410dbb21dfb97f368bee7554df3",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lstick_right.dds": {
+      "sha256": "4686a1c09dfdc90a01504aa4eb47925773016b7bedf3d087672e57cf3e31c753",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lstick_up.dds": {
+      "sha256": "7234de74714cd4258e75cfe7da2b35689158741191dc95d8176496b41d4b0897",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lstick_updown.dds": {
+      "sha256": "19b4951301e2c5ccf55dc558bad2c5da0ba4686d240ae9ed36dff4eb82abc23d",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/lt_butt.dds": {
+      "sha256": "8344da57486f91b2c2df2b227545570e290486b4e2b091aae221929dbb5dec41",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/lt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rb_butt.dds": {
+      "sha256": "d23bf55f51c9512a48d28d660ade49987036ba91f46a5cd448154f22eda48852",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/right_arrow.dds": {
+      "sha256": "6222a5f0ddad7e22638154e94931c96bbc5c311207c7891888d1135888aa3511",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/right_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rstick_all.dds": {
+      "sha256": "66758564ecf83372be245aea8bed69707194801bca6f95b5aa85ce0e62dd7f49",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rstick_down.dds": {
+      "sha256": "7b261263ccfd266354a72fd7baade6ddd505203e0679e7dc634e345db0260796",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rstick_left.dds": {
+      "sha256": "ce5937f5df1f2e1bc2ecfc903eaf85b5eaac50126e899c4f3a97f0d43580e0cb",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rstick_leftright.dds": {
+      "sha256": "9757df23053ba982432e9e8d4c7c098bd736680049ff1cae34cfe9650b7d12fe",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rstick_none.dds": {
+      "sha256": "062353327a8ce3285979fe65eca8ae43271cf89e6a20eb5f70f9fecebe208427",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rstick_right.dds": {
+      "sha256": "9377f84e8562cb47b938e07bf10bca821685224a2fc953536085ed0363f16e2c",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rstick_up.dds": {
+      "sha256": "596eb07f496153db8bada4e11bcb1204869dd182794868c9f2fe92ee6a753325",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rstick_updown.dds": {
+      "sha256": "fb190294e67e3d20f967c7de9c1fae755190ed5266a6002c3f2a4652eb800325",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/rt_butt.dds": {
+      "sha256": "c7cf82c9e123f5c510501596cdca008c869199178cf148709290801dffc27a10",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/rt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/start_butt.dds": {
+      "sha256": "2aedfc16bd1437eb83d8f2ab9f6aeb9fbd0c8bb9f23a5879eef6602e7f720c3e",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/start_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/up_arrow.dds": {
+      "sha256": "b82c9bb97a7039919359f1490971d552f481985bb68ee542be234ef58f8110d8",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/up_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/x_butt.dds": {
+      "sha256": "679cccbd5a58e05e43e86ebcb5e67bcf248593c319d80b0f564fcae44bd19771",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/x_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/dds_textures/y_butt.dds": {
+      "sha256": "8d9b5059752fe6525779b58c5fb810ac462ad9bafbd64f03e9d3a3d94ebdf6f8",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/dds_textures/y_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/steam_deck/texture_mapping.json": {
+      "sha256": "d73aea5dd85eb8a0f44f12e1e70f22e452ce0084490d37215162708b6581fc4b",
+      "source": "LibertyRecompLib/private/button_prompts/steam_deck/texture_mapping.json",
+      "text": true
+    },
+    "assets/private/button_prompts/switch/buttons_360.xtd": {
+      "sha256": "c6010038af75c9c09813c00bacfc2511f6e8c1ffe81b8129724862d5379a570f",
+      "source": "LibertyRecompLib/private/button_prompts/switch/buttons_360.xtd",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/a_butt.dds": {
+      "sha256": "d568e43aa87b02d7aa6b6bc2716d8f4354d688f983e09ea0f629a1ae2479c54d",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/a_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/arrow_down_pc.dds": {
+      "sha256": "525da9f5b341e57f9ac6531b0fc8caa22da89b59ba2ae4f4f9ab0610c0fc49b4",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/arrow_down_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/arrow_left_pc.dds": {
+      "sha256": "5732fc1c4db9f7a45a172178bec08c200b5e7c26ce550a95bde9e48f2a61ab38",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/arrow_left_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/arrow_right_pc.dds": {
+      "sha256": "985b28585d70fd7fc18033e114447ede80a74b32dcbbfab1e41706b189cd03b0",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/arrow_right_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/arrow_up_pc.dds": {
+      "sha256": "b6cd5ca9cd4eebdd105ab36f9bc7a48a7c15949cbf4e487b1f6bdfe8aa44b909",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/arrow_up_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/b_butt.dds": {
+      "sha256": "d3fbc88f579e7bc5a665b961a11d5ce24136dd749d149141823d4ba73dfc5163",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/b_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/back_butt.dds": {
+      "sha256": "e1b77cdbf1fc51a57269d844baefdea965e484a7dd9846855b63add113826dd5",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/back_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/controller.dds": {
+      "sha256": "a5dd997d1340330f09d2a74f399721988241cc117e2a4045b3371583c91f5505",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/controller.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/controller_clean.dds": {
+      "sha256": "a01fbebadb3da23839df65bfb84b26fe9745b021598e421273c50a4bb278946a",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/controller_clean.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/down_arrow.dds": {
+      "sha256": "eb243a54cc3dfcec2cb29afdc0ad50cef645f80ddddf3ff2a5ec44839eac2da9",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/down_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/dpad_all.dds": {
+      "sha256": "4296365e08b19f509efa240cade6e16888f8ede68678633be1f39ed5a0e54ece",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/dpad_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/dpad_down.dds": {
+      "sha256": "ff717fc15ec314a705e05c795e7e29c88f0102734a30def3ffe33dc262b0a0d7",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/dpad_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/dpad_left.dds": {
+      "sha256": "d94f8451d3c961826961f4c8f0d1a7f659f03acda51dd70125f77a8bb50aa3a9",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/dpad_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/dpad_leftright.dds": {
+      "sha256": "b16de8cd365e66b5f3a5dd78f4f6874908afcf1138be90719aaaa6d329643743",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/dpad_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/dpad_none.dds": {
+      "sha256": "652f18165ec5745a5c65b164eef490c394c620bfa20c2ea1009acf0113851a1a",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/dpad_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/dpad_right.dds": {
+      "sha256": "26b4cdec0a5450d26626b11605a4a627eba3cda405bd7adbd504a727a84ebbbf",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/dpad_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/dpad_up.dds": {
+      "sha256": "e5b2d838a7673b427cb958baebe6a77478b919e797882662867285a145ceca2e",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/dpad_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/dpad_updown.dds": {
+      "sha256": "41f6f6f8c48e7606dee67ad8854e553e566860a0f3e1cadee8a79f1ab4f93096",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/dpad_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/key_end.dds": {
+      "sha256": "2c30065769534e9fdaf432bd22eeb6be844cdea4affd6916a7b867302a0b5544",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/key_end.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/key_middle.dds": {
+      "sha256": "4dcb7788d828907f3e56d30a353c12a8196a10fdf817894bebf221881805c85a",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/key_middle.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lb_butt.dds": {
+      "sha256": "1d7573e528a265131baabf801a770576dbaf0ee1edf467c40a69cba21bcbcc53",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/left_arrow.dds": {
+      "sha256": "21f9c387d6ab0133e57f033ae292b59204afa0dc8cbf644009ebaeb6bfde942f",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/left_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lstick_all.dds": {
+      "sha256": "5b855db411e582d947a9314cecd69e10002d76b435d2a4046abe6f54e3195fbc",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lstick_down.dds": {
+      "sha256": "a75fe675449e33ba8c506b03b13a9f87813c583eac07ca97c466cc555ba76094",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lstick_left.dds": {
+      "sha256": "1c5a01461ec5b6969bc9fa81a5464de273f31f51c3bab170224a5c4ae79ea3cc",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lstick_leftright.dds": {
+      "sha256": "bf96905fab69e1686e2909cd5b11b52ea949b1bcd6f2dcec693b8d78032c767e",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lstick_none.dds": {
+      "sha256": "d9c2ea3bc58c33b54323e76d5ab8ca9c4d9a10a9865c2048832d31a834431eba",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lstick_right.dds": {
+      "sha256": "4686a1c09dfdc90a01504aa4eb47925773016b7bedf3d087672e57cf3e31c753",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lstick_up.dds": {
+      "sha256": "7234de74714cd4258e75cfe7da2b35689158741191dc95d8176496b41d4b0897",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lstick_updown.dds": {
+      "sha256": "19b4951301e2c5ccf55dc558bad2c5da0ba4686d240ae9ed36dff4eb82abc23d",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/lt_butt.dds": {
+      "sha256": "7db2fea6b5d52750f3d9dff00b92aafd81fce72c860007108bbf93a189f20083",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/lt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rb_butt.dds": {
+      "sha256": "d8d6e3cb304691eb3ae6e85e8bf16f18ecf761870986e9e4e33314f9a090f0ea",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/right_arrow.dds": {
+      "sha256": "6222a5f0ddad7e22638154e94931c96bbc5c311207c7891888d1135888aa3511",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/right_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rstick_all.dds": {
+      "sha256": "66758564ecf83372be245aea8bed69707194801bca6f95b5aa85ce0e62dd7f49",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rstick_down.dds": {
+      "sha256": "7b261263ccfd266354a72fd7baade6ddd505203e0679e7dc634e345db0260796",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rstick_left.dds": {
+      "sha256": "ce5937f5df1f2e1bc2ecfc903eaf85b5eaac50126e899c4f3a97f0d43580e0cb",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rstick_leftright.dds": {
+      "sha256": "9757df23053ba982432e9e8d4c7c098bd736680049ff1cae34cfe9650b7d12fe",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rstick_none.dds": {
+      "sha256": "2fb59712da67528fea294fb1ca5e647acef96ef895797bedb71f66a02b0bc692",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rstick_right.dds": {
+      "sha256": "9377f84e8562cb47b938e07bf10bca821685224a2fc953536085ed0363f16e2c",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rstick_up.dds": {
+      "sha256": "596eb07f496153db8bada4e11bcb1204869dd182794868c9f2fe92ee6a753325",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rstick_updown.dds": {
+      "sha256": "fb190294e67e3d20f967c7de9c1fae755190ed5266a6002c3f2a4652eb800325",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/rt_butt.dds": {
+      "sha256": "7e6a024d98eaa60abe38a0a76267d9f060a94c4251919092f49462b9a1af2c75",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/rt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/start_butt.dds": {
+      "sha256": "1d162b378c037f00cd131547291ea3428da2ae0843d0382b7d8acecbdeca9c82",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/start_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/up_arrow.dds": {
+      "sha256": "b82c9bb97a7039919359f1490971d552f481985bb68ee542be234ef58f8110d8",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/up_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/x_butt.dds": {
+      "sha256": "b4d62bb6dadf88a5265a56203a1764726d425587a810ae2da61a6c31be148970",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/x_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/dds_textures/y_butt.dds": {
+      "sha256": "c3b7eb453a69355c75587720001ce50288921014be9e1a7e5ec26f568cb2177e",
+      "source": "LibertyRecompLib/private/button_prompts/switch/dds_textures/y_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/switch/texture_mapping.json": {
+      "sha256": "fde24060504d4cdd833eef5fbf11e5d01337bd9e37623c998aacae150edeea5c",
+      "source": "LibertyRecompLib/private/button_prompts/switch/texture_mapping.json",
+      "text": true
+    },
+    "assets/private/button_prompts/xbox360/buttons_360.xtd": {
+      "sha256": "338a842a7fa09448fffa370e4f47fe9269a6b75f31bb480588955b8d1b351c7f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/buttons_360.xtd",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/a_butt.dds": {
+      "sha256": "071ff2d93533dd85e45bd597470cd8d021140bfb98b2ea504748e833e42657ef",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/a_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/arrow_down_pc.dds": {
+      "sha256": "525da9f5b341e57f9ac6531b0fc8caa22da89b59ba2ae4f4f9ab0610c0fc49b4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/arrow_down_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/arrow_left_pc.dds": {
+      "sha256": "5732fc1c4db9f7a45a172178bec08c200b5e7c26ce550a95bde9e48f2a61ab38",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/arrow_left_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/arrow_right_pc.dds": {
+      "sha256": "985b28585d70fd7fc18033e114447ede80a74b32dcbbfab1e41706b189cd03b0",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/arrow_right_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/arrow_up_pc.dds": {
+      "sha256": "b6cd5ca9cd4eebdd105ab36f9bc7a48a7c15949cbf4e487b1f6bdfe8aa44b909",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/arrow_up_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/b_butt.dds": {
+      "sha256": "b57f877aebc72c3de535016aac1c3ae3b5f171399669abaa83ccb6eacf5c122f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/b_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/back_butt.dds": {
+      "sha256": "18c26e7bdf382c3005ef4785f507e1259fdaa85a967f6003cad1ad643fd7c4d1",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/back_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/controller.dds": {
+      "sha256": "f2606062ff934ba6bb413a6ba76bf5af22d5eae50129216816687f255d3caa23",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/controller.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/controller_clean.dds": {
+      "sha256": "55da8838103e97898a305f15a8bb65fa05a1b20d416776e35de1e82b3156a12e",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/controller_clean.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/down_arrow.dds": {
+      "sha256": "eb243a54cc3dfcec2cb29afdc0ad50cef645f80ddddf3ff2a5ec44839eac2da9",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/down_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/dpad_all.dds": {
+      "sha256": "a4c7f6116eccd80ce43694b3c32f12f6f9fdf522703bdd2653e286a4513fd074",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/dpad_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/dpad_down.dds": {
+      "sha256": "50ad36c2b09d901951b22858deb0a20aafca665ad966fc6961a1cd020ced87f9",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/dpad_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/dpad_left.dds": {
+      "sha256": "19705dceeb7c8ee97d78189fd6d01237d8274d66418fb04d4a2629e226d50734",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/dpad_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/dpad_leftright.dds": {
+      "sha256": "264aefd03d4109d9046c6b7cba2133a1a26f07ceafa675ca4bfb3140a8ee1500",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/dpad_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/dpad_none.dds": {
+      "sha256": "2cb13d7e3030a5f624234fbd5a4f31587a6aca450e04ab3254e449ef80e9134e",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/dpad_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/dpad_right.dds": {
+      "sha256": "5c757069abe216e24278d234f325d6ed90a0696d4da805f5ac3de0ae98f60396",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/dpad_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/dpad_up.dds": {
+      "sha256": "0aef0cf7837100771e195d41901274fe61b1c6e12fd44737c1985b3de4daf6e9",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/dpad_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/dpad_updown.dds": {
+      "sha256": "220b247f1be6d11d24a3cf86790f18f9b8695a6deea089d6197a42a1c8743e75",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/dpad_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/key_end.dds": {
+      "sha256": "2c30065769534e9fdaf432bd22eeb6be844cdea4affd6916a7b867302a0b5544",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/key_end.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/key_middle.dds": {
+      "sha256": "4dcb7788d828907f3e56d30a353c12a8196a10fdf817894bebf221881805c85a",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/key_middle.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lb_butt.dds": {
+      "sha256": "3b385a0640cc1fcf20c77bba356417565f48dfa530561e78520d6b1cc6667bc0",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/left_arrow.dds": {
+      "sha256": "21f9c387d6ab0133e57f033ae292b59204afa0dc8cbf644009ebaeb6bfde942f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/left_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lstick_all.dds": {
+      "sha256": "8e727dd090d46a3b9703ecb315b1330a1e20bc2ebef94430a86d6632f58c10c4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lstick_down.dds": {
+      "sha256": "711838338ac2a0256c3e51d38462de51942fd16d0c1e7cd11c6c58b9ae4028ae",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lstick_left.dds": {
+      "sha256": "c40a3122b8fab3b399b7b41002b5a159b80863d33f830ef2aa44cca203a9720f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lstick_leftright.dds": {
+      "sha256": "5705e2f508700be9be93fa38d790274dabd4ef8f7374d71c7690a4023f65fea1",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lstick_none.dds": {
+      "sha256": "953aa0ac38752b808776c1460dc74c53f73f90cd2337980ae5c60bb6a8c5246a",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lstick_right.dds": {
+      "sha256": "ee41aae45f0ae15fa5f5128e52ab4facfbd44edaf71de3997513d5f2aaef790c",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lstick_up.dds": {
+      "sha256": "c01f0824f8410f9cb94f3d4b5abb9d1477314af6ec3131dc80a630f4a5bca20f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lstick_updown.dds": {
+      "sha256": "811965da0e5cf5e70119fbf1dc12b2d4561abdb1381d531f95bd55d34b05cc20",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/lt_butt.dds": {
+      "sha256": "032b10f7357d10b1ebd1fd1522e56f94f3b79f6d7bb8684b897fa02174eed118",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/lt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rb_butt.dds": {
+      "sha256": "4de9e183aa6b9e44efeef9ff9d4aee2315fe047562237b5fb205f97d405bd75a",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/right_arrow.dds": {
+      "sha256": "6222a5f0ddad7e22638154e94931c96bbc5c311207c7891888d1135888aa3511",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/right_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rstick_all.dds": {
+      "sha256": "95f547a4a13d13f349fba940403bf9fe199e6d911c58ac24b5eda947c5ad97e1",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rstick_down.dds": {
+      "sha256": "5d048eb36b9210c185dad4e6dda7ccc22bcb8e3b95148cdb475dcb3a2b09df83",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rstick_left.dds": {
+      "sha256": "8ac08bbf6933f3c07e730cc67da4bcd9f63e67092501c000045d19933ed2b7b5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rstick_leftright.dds": {
+      "sha256": "542b3fcf95887d27b82f25db3e1a77600330d5638fb14e755a7399cd82fd760f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rstick_none.dds": {
+      "sha256": "26ee9fc6b9b1f44614e785739b56982aa09eba0db1023e69afc14e30b76a03c0",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rstick_right.dds": {
+      "sha256": "b74a16ec342a19f34e363011d52817a06f6bcf950ee16331102c051bcf734290",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rstick_up.dds": {
+      "sha256": "273182129bc65a194c7f6510f220b5f8e43c5c88a32cd1bb6d138d6cb74499c5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rstick_updown.dds": {
+      "sha256": "012263a5d80fed82ad239dcf0d246c24bd1b23b60e8a41f418f4caf379b35dd5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/rt_butt.dds": {
+      "sha256": "1a52a1f02670a7868e2f911268281fdcd783d61d12b17d092a8605e25609aad6",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/rt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/start_butt.dds": {
+      "sha256": "650c2a4998aca14f17e5e64a9092fbd92ead37e6d600750b43e7a780283578a4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/start_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/up_arrow.dds": {
+      "sha256": "b82c9bb97a7039919359f1490971d552f481985bb68ee542be234ef58f8110d8",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/up_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/x_butt.dds": {
+      "sha256": "1035ef29e428bf1f18bc01e275af8a5f9b840ae2c691b442351fb88391458325",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/x_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/dds_textures/y_butt.dds": {
+      "sha256": "d7f190abfbfcd9b4d78c14791295acec7fde5dfc494282e7f02ffebe0b3f3e19",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/dds_textures/y_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox360/texture_mapping.json": {
+      "sha256": "137b74d7d2069897f24cea223fea80d62c171cdaa635b291c04b79782c4e6ba8",
+      "source": "LibertyRecompLib/private/button_prompts/xbox360/texture_mapping.json",
+      "text": true
+    },
+    "assets/private/button_prompts/xbox_one/buttons_360.xtd": {
+      "sha256": "8d094ffadb48ec7168167203b0a6552407efd78caccdfa7b122f8233b12aa257",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/buttons_360.xtd",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/a_butt.dds": {
+      "sha256": "3ed7e3eee569c212015aff0f31083d1e6365285fe02223d8e7b2bcdb0faa2fc8",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/a_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/arrow_down_pc.dds": {
+      "sha256": "525da9f5b341e57f9ac6531b0fc8caa22da89b59ba2ae4f4f9ab0610c0fc49b4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/arrow_down_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/arrow_left_pc.dds": {
+      "sha256": "5732fc1c4db9f7a45a172178bec08c200b5e7c26ce550a95bde9e48f2a61ab38",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/arrow_left_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/arrow_right_pc.dds": {
+      "sha256": "985b28585d70fd7fc18033e114447ede80a74b32dcbbfab1e41706b189cd03b0",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/arrow_right_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/arrow_up_pc.dds": {
+      "sha256": "b6cd5ca9cd4eebdd105ab36f9bc7a48a7c15949cbf4e487b1f6bdfe8aa44b909",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/arrow_up_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/b_butt.dds": {
+      "sha256": "5bddb77930b76bee82170e39cd71892e6e758734868e4bef66497931b7332923",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/b_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/back_butt.dds": {
+      "sha256": "dc10226e9de3d14fc1bd351fc3cd2e79520d647bbcc853509704d8735bf4d0eb",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/back_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/controller.dds": {
+      "sha256": "b92a4e742c5657ace42f5c3771b18dd968f4fd0d432f5862e86c6bfa50783a64",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/controller.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/controller_clean.dds": {
+      "sha256": "c9e6a0d8577c01c1e426d5a9165652279e8c765285f89740cd794660688af9d4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/controller_clean.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/down_arrow.dds": {
+      "sha256": "eb243a54cc3dfcec2cb29afdc0ad50cef645f80ddddf3ff2a5ec44839eac2da9",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/down_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/dpad_all.dds": {
+      "sha256": "4296365e08b19f509efa240cade6e16888f8ede68678633be1f39ed5a0e54ece",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/dpad_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/dpad_down.dds": {
+      "sha256": "ff717fc15ec314a705e05c795e7e29c88f0102734a30def3ffe33dc262b0a0d7",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/dpad_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/dpad_left.dds": {
+      "sha256": "d94f8451d3c961826961f4c8f0d1a7f659f03acda51dd70125f77a8bb50aa3a9",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/dpad_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/dpad_leftright.dds": {
+      "sha256": "b16de8cd365e66b5f3a5dd78f4f6874908afcf1138be90719aaaa6d329643743",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/dpad_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/dpad_none.dds": {
+      "sha256": "652f18165ec5745a5c65b164eef490c394c620bfa20c2ea1009acf0113851a1a",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/dpad_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/dpad_right.dds": {
+      "sha256": "26b4cdec0a5450d26626b11605a4a627eba3cda405bd7adbd504a727a84ebbbf",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/dpad_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/dpad_up.dds": {
+      "sha256": "e5b2d838a7673b427cb958baebe6a77478b919e797882662867285a145ceca2e",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/dpad_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/dpad_updown.dds": {
+      "sha256": "41f6f6f8c48e7606dee67ad8854e553e566860a0f3e1cadee8a79f1ab4f93096",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/dpad_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/key_end.dds": {
+      "sha256": "2c30065769534e9fdaf432bd22eeb6be844cdea4affd6916a7b867302a0b5544",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/key_end.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/key_middle.dds": {
+      "sha256": "4dcb7788d828907f3e56d30a353c12a8196a10fdf817894bebf221881805c85a",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/key_middle.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lb_butt.dds": {
+      "sha256": "b30cb00aa42c5a4bec774c45e1fb85d2346afe98dea37980c4ffb64cd356d8c5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/left_arrow.dds": {
+      "sha256": "21f9c387d6ab0133e57f033ae292b59204afa0dc8cbf644009ebaeb6bfde942f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/left_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lstick_all.dds": {
+      "sha256": "8e727dd090d46a3b9703ecb315b1330a1e20bc2ebef94430a86d6632f58c10c4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lstick_down.dds": {
+      "sha256": "711838338ac2a0256c3e51d38462de51942fd16d0c1e7cd11c6c58b9ae4028ae",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lstick_left.dds": {
+      "sha256": "c40a3122b8fab3b399b7b41002b5a159b80863d33f830ef2aa44cca203a9720f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lstick_leftright.dds": {
+      "sha256": "5705e2f508700be9be93fa38d790274dabd4ef8f7374d71c7690a4023f65fea1",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lstick_none.dds": {
+      "sha256": "4b626fabf6bd392b9fe8183b04f36138a73e7410dbb21dfb97f368bee7554df3",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lstick_right.dds": {
+      "sha256": "ee41aae45f0ae15fa5f5128e52ab4facfbd44edaf71de3997513d5f2aaef790c",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lstick_up.dds": {
+      "sha256": "c01f0824f8410f9cb94f3d4b5abb9d1477314af6ec3131dc80a630f4a5bca20f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lstick_updown.dds": {
+      "sha256": "811965da0e5cf5e70119fbf1dc12b2d4561abdb1381d531f95bd55d34b05cc20",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/lt_butt.dds": {
+      "sha256": "9c9394e90a9f124962e237db4cbef32908566b35839ee2a5ae53e43fdedd1cde",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/lt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rb_butt.dds": {
+      "sha256": "f0ef2c7b74af1505c2fdd1ac3cc7e4fd7596e257f5e58322e36a32dcf4032977",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/right_arrow.dds": {
+      "sha256": "6222a5f0ddad7e22638154e94931c96bbc5c311207c7891888d1135888aa3511",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/right_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rstick_all.dds": {
+      "sha256": "95f547a4a13d13f349fba940403bf9fe199e6d911c58ac24b5eda947c5ad97e1",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rstick_down.dds": {
+      "sha256": "5d048eb36b9210c185dad4e6dda7ccc22bcb8e3b95148cdb475dcb3a2b09df83",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rstick_left.dds": {
+      "sha256": "8ac08bbf6933f3c07e730cc67da4bcd9f63e67092501c000045d19933ed2b7b5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rstick_leftright.dds": {
+      "sha256": "542b3fcf95887d27b82f25db3e1a77600330d5638fb14e755a7399cd82fd760f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rstick_none.dds": {
+      "sha256": "062353327a8ce3285979fe65eca8ae43271cf89e6a20eb5f70f9fecebe208427",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rstick_right.dds": {
+      "sha256": "b74a16ec342a19f34e363011d52817a06f6bcf950ee16331102c051bcf734290",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rstick_up.dds": {
+      "sha256": "273182129bc65a194c7f6510f220b5f8e43c5c88a32cd1bb6d138d6cb74499c5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rstick_updown.dds": {
+      "sha256": "012263a5d80fed82ad239dcf0d246c24bd1b23b60e8a41f418f4caf379b35dd5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/rt_butt.dds": {
+      "sha256": "9071dcac62c88047703f8be6c37f52e801178b4039c01aeec84f4a9558b30396",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/rt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/start_butt.dds": {
+      "sha256": "7cbf4399277785acf2505a7fd54ae5c3ba0d49842af07a059203212d50a2e3b5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/start_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/up_arrow.dds": {
+      "sha256": "b82c9bb97a7039919359f1490971d552f481985bb68ee542be234ef58f8110d8",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/up_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/x_butt.dds": {
+      "sha256": "d024f01dd1a0cd3d2e6761ec6aa91c08b319ba6299c0da17c349272ef42580bb",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/x_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/dds_textures/y_butt.dds": {
+      "sha256": "e40092cc27bb2f08b0f83439ec67d7cc292f920f2e2a1426fbb296781d2d4e4b",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/dds_textures/y_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_one/texture_mapping.json": {
+      "sha256": "8c8ea007975dd403719b0f431345047f238649b2cc0487eb3d47ba1c4fb93191",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_one/texture_mapping.json",
+      "text": true
+    },
+    "assets/private/button_prompts/xbox_series_x/buttons_360.xtd": {
+      "sha256": "8d094ffadb48ec7168167203b0a6552407efd78caccdfa7b122f8233b12aa257",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/buttons_360.xtd",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/a_butt.dds": {
+      "sha256": "071ff2d93533dd85e45bd597470cd8d021140bfb98b2ea504748e833e42657ef",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/a_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/arrow_down_pc.dds": {
+      "sha256": "525da9f5b341e57f9ac6531b0fc8caa22da89b59ba2ae4f4f9ab0610c0fc49b4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/arrow_down_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/arrow_left_pc.dds": {
+      "sha256": "5732fc1c4db9f7a45a172178bec08c200b5e7c26ce550a95bde9e48f2a61ab38",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/arrow_left_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/arrow_right_pc.dds": {
+      "sha256": "985b28585d70fd7fc18033e114447ede80a74b32dcbbfab1e41706b189cd03b0",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/arrow_right_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/arrow_up_pc.dds": {
+      "sha256": "b6cd5ca9cd4eebdd105ab36f9bc7a48a7c15949cbf4e487b1f6bdfe8aa44b909",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/arrow_up_pc.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/b_butt.dds": {
+      "sha256": "b57f877aebc72c3de535016aac1c3ae3b5f171399669abaa83ccb6eacf5c122f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/b_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/back_butt.dds": {
+      "sha256": "18c26e7bdf382c3005ef4785f507e1259fdaa85a967f6003cad1ad643fd7c4d1",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/back_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/controller.dds": {
+      "sha256": "fe01d33a4abfce30bb36936ea3032b4e71ec1258bcd803b131548dbfa44c1767",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/controller.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/controller_clean.dds": {
+      "sha256": "a83a0920f93ee72fe4a92d3f2a689371cb4855186532b50361ce386d14d984ff",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/controller_clean.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/down_arrow.dds": {
+      "sha256": "eb243a54cc3dfcec2cb29afdc0ad50cef645f80ddddf3ff2a5ec44839eac2da9",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/down_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/dpad_all.dds": {
+      "sha256": "a4c7f6116eccd80ce43694b3c32f12f6f9fdf522703bdd2653e286a4513fd074",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/dpad_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/dpad_down.dds": {
+      "sha256": "50ad36c2b09d901951b22858deb0a20aafca665ad966fc6961a1cd020ced87f9",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/dpad_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/dpad_left.dds": {
+      "sha256": "19705dceeb7c8ee97d78189fd6d01237d8274d66418fb04d4a2629e226d50734",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/dpad_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/dpad_leftright.dds": {
+      "sha256": "264aefd03d4109d9046c6b7cba2133a1a26f07ceafa675ca4bfb3140a8ee1500",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/dpad_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/dpad_none.dds": {
+      "sha256": "2cb13d7e3030a5f624234fbd5a4f31587a6aca450e04ab3254e449ef80e9134e",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/dpad_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/dpad_right.dds": {
+      "sha256": "5c757069abe216e24278d234f325d6ed90a0696d4da805f5ac3de0ae98f60396",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/dpad_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/dpad_up.dds": {
+      "sha256": "0aef0cf7837100771e195d41901274fe61b1c6e12fd44737c1985b3de4daf6e9",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/dpad_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/dpad_updown.dds": {
+      "sha256": "220b247f1be6d11d24a3cf86790f18f9b8695a6deea089d6197a42a1c8743e75",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/dpad_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/key_end.dds": {
+      "sha256": "2c30065769534e9fdaf432bd22eeb6be844cdea4affd6916a7b867302a0b5544",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/key_end.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/key_middle.dds": {
+      "sha256": "4dcb7788d828907f3e56d30a353c12a8196a10fdf817894bebf221881805c85a",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/key_middle.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lb_butt.dds": {
+      "sha256": "3b385a0640cc1fcf20c77bba356417565f48dfa530561e78520d6b1cc6667bc0",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/left_arrow.dds": {
+      "sha256": "21f9c387d6ab0133e57f033ae292b59204afa0dc8cbf644009ebaeb6bfde942f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/left_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lstick_all.dds": {
+      "sha256": "8e727dd090d46a3b9703ecb315b1330a1e20bc2ebef94430a86d6632f58c10c4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lstick_down.dds": {
+      "sha256": "711838338ac2a0256c3e51d38462de51942fd16d0c1e7cd11c6c58b9ae4028ae",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lstick_left.dds": {
+      "sha256": "c40a3122b8fab3b399b7b41002b5a159b80863d33f830ef2aa44cca203a9720f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lstick_leftright.dds": {
+      "sha256": "5705e2f508700be9be93fa38d790274dabd4ef8f7374d71c7690a4023f65fea1",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lstick_none.dds": {
+      "sha256": "953aa0ac38752b808776c1460dc74c53f73f90cd2337980ae5c60bb6a8c5246a",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lstick_right.dds": {
+      "sha256": "ee41aae45f0ae15fa5f5128e52ab4facfbd44edaf71de3997513d5f2aaef790c",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lstick_up.dds": {
+      "sha256": "c01f0824f8410f9cb94f3d4b5abb9d1477314af6ec3131dc80a630f4a5bca20f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lstick_updown.dds": {
+      "sha256": "811965da0e5cf5e70119fbf1dc12b2d4561abdb1381d531f95bd55d34b05cc20",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/lt_butt.dds": {
+      "sha256": "032b10f7357d10b1ebd1fd1522e56f94f3b79f6d7bb8684b897fa02174eed118",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/lt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rb_butt.dds": {
+      "sha256": "4de9e183aa6b9e44efeef9ff9d4aee2315fe047562237b5fb205f97d405bd75a",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rb_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/right_arrow.dds": {
+      "sha256": "6222a5f0ddad7e22638154e94931c96bbc5c311207c7891888d1135888aa3511",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/right_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rstick_all.dds": {
+      "sha256": "95f547a4a13d13f349fba940403bf9fe199e6d911c58ac24b5eda947c5ad97e1",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rstick_all.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rstick_down.dds": {
+      "sha256": "5d048eb36b9210c185dad4e6dda7ccc22bcb8e3b95148cdb475dcb3a2b09df83",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rstick_down.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rstick_left.dds": {
+      "sha256": "8ac08bbf6933f3c07e730cc67da4bcd9f63e67092501c000045d19933ed2b7b5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rstick_left.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rstick_leftright.dds": {
+      "sha256": "542b3fcf95887d27b82f25db3e1a77600330d5638fb14e755a7399cd82fd760f",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rstick_leftright.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rstick_none.dds": {
+      "sha256": "26ee9fc6b9b1f44614e785739b56982aa09eba0db1023e69afc14e30b76a03c0",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rstick_none.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rstick_right.dds": {
+      "sha256": "b74a16ec342a19f34e363011d52817a06f6bcf950ee16331102c051bcf734290",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rstick_right.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rstick_up.dds": {
+      "sha256": "273182129bc65a194c7f6510f220b5f8e43c5c88a32cd1bb6d138d6cb74499c5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rstick_up.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rstick_updown.dds": {
+      "sha256": "012263a5d80fed82ad239dcf0d246c24bd1b23b60e8a41f418f4caf379b35dd5",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rstick_updown.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/rt_butt.dds": {
+      "sha256": "1a52a1f02670a7868e2f911268281fdcd783d61d12b17d092a8605e25609aad6",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/rt_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/start_butt.dds": {
+      "sha256": "650c2a4998aca14f17e5e64a9092fbd92ead37e6d600750b43e7a780283578a4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/start_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/up_arrow.dds": {
+      "sha256": "b82c9bb97a7039919359f1490971d552f481985bb68ee542be234ef58f8110d8",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/up_arrow.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/x_butt.dds": {
+      "sha256": "1035ef29e428bf1f18bc01e275af8a5f9b840ae2c691b442351fb88391458325",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/x_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/dds_textures/y_butt.dds": {
+      "sha256": "d7f190abfbfcd9b4d78c14791295acec7fde5dfc494282e7f02ffebe0b3f3e19",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/dds_textures/y_butt.dds",
+      "text": false
+    },
+    "assets/private/button_prompts/xbox_series_x/texture_mapping.json": {
+      "sha256": "f12c14c4b76573c5b333ca44943408f94f105b91adc01b1caefec0e9ffe0abf4",
+      "source": "LibertyRecompLib/private/button_prompts/xbox_series_x/texture_mapping.json",
+      "text": true
+    },
+    "assets/shader/postprocess_cache.cpp": {
+      "sha256": "b2dc02ad63b70dde6dd03b58d65f83ce85eec7a32ba6d7767d46137c849c555a",
+      "source": "LibertyRecompLib/shader/postprocess_cache.cpp",
+      "text": true
+    },
+    "assets/shader/shader_cache.cpp": {
+      "sha256": "fe3f1a2638d7d05d0637e163c9900b006432030fcced0aea4ad6911dd4616b6c",
+      "source": "LibertyRecompLib/shader/shader_cache.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_init.cpp": {
+      "sha256": "52f71a805566d8d75675430a40808dbe84c16dc22f218441fb22c02a95418320",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_init.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_init.h": {
+      "sha256": "a93c2054b2e0a760b31c107a8d647946133a358145a574148f4ac5649cc6e474",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_init.h",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.0.cpp": {
+      "sha256": "45180c332a6941a53d992c4997564639c1bba96452f763a198822dd4fcdb1aac",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.0.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.1.cpp": {
+      "sha256": "20d4ed39a177c4bdc092ea37f613d51b0fcbb0194a83ae432ae23a6849e7e032",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.1.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.10.cpp": {
+      "sha256": "756b2cf0c4f66478f2ea6677df0141508b1b8be87b134d44b0eae06ca9d97b10",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.10.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.11.cpp": {
+      "sha256": "eefb5d36cdf715200f577e7938e28eba355a3cf6c9a50d723597b3eb15149e4f",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.11.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.12.cpp": {
+      "sha256": "00374521fd8af4e142a86128cfa583aa20c8c5e55dd817227c8789f503e19bf1",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.12.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.13.cpp": {
+      "sha256": "2be2565c43f41786e4f3ad3a9c5cfe011c2bb914c4044a956dd9c16d2741fb8f",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.13.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.14.cpp": {
+      "sha256": "66aa7ec611692863cf9d51faf399ec0be600e327db5b4a7df6e67a000617106d",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.14.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.15.cpp": {
+      "sha256": "2574fb3a8b0fbf0aad0df7d4e5ad98044964876203ae30eec60168176b2b7cee",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.15.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.16.cpp": {
+      "sha256": "42ee2f025222921ab3bb1c26e9aea3deab34bd0f6508697b8cf88793fc03d664",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.16.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.17.cpp": {
+      "sha256": "8235e9cb780eadc9a4dac01eb70ececc25856186773ad606a5eeab5a79f6c3d2",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.17.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.18.cpp": {
+      "sha256": "b6a9fe4244bbe7f149a9d254487cef597d1903e1510ce6d06f7a6ced4ffea78f",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.18.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.19.cpp": {
+      "sha256": "6ab4eaf3cde360c3df23915b23b97b6ec1fd488a29bd191179bf1f473d8ceb15",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.19.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.2.cpp": {
+      "sha256": "5575c3470a7f5bb082b44da4393fd0de12d52ba9b84754a7e5894a0453e0c016",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.2.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.20.cpp": {
+      "sha256": "1ab4edbdeefad6ac023d7240c42bea2f896d389bc97a67bc7c538d70c10948f2",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.20.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.21.cpp": {
+      "sha256": "6d9bf24039b60d47e5ae5a627fa74d0f1f92a6df4a937abe8f1390a29bd910f8",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.21.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.22.cpp": {
+      "sha256": "411ce8b58c365c506fbc21867cc7c9808785a574bebbac5bc3295c1b4d3214fe",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.22.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.23.cpp": {
+      "sha256": "f0cb0dc747ba24a48b52890a834e6d7eb171ffbef5e884d17ed72b2e7f7db725",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.23.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.24.cpp": {
+      "sha256": "550ad9e0cdad2d5fe36848cbd2fab5c305830b344dc69e736d47013b18198ac8",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.24.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.25.cpp": {
+      "sha256": "aa610bb4a1b108dabe6ce4e46cfd3fde01978f51d7d8946d0a4037b4b1fd82a8",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.25.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.26.cpp": {
+      "sha256": "2b85a842c6f2aef4b65fb8aa1cf9dc83eff70d1b918da0ca099aca880740f1d0",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.26.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.27.cpp": {
+      "sha256": "d3982a274168cd09c52080121277d7b79d078603b11a4bbf5146270e4bb758a5",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.27.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.28.cpp": {
+      "sha256": "bcbcedcac999ba7f08cf93c07c3361bbedd9e77092b7da1ba9c68e53f7a9d626",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.28.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.29.cpp": {
+      "sha256": "b46b1505fb2b67abe7d9d25f25297e55ab1e4332b38cabeef98efcaa94288248",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.29.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.3.cpp": {
+      "sha256": "c0cd2d05c00578dfa98cc8e68b2de7e9a3cdf1eaaaaee60cb36de147d684763b",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.3.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.30.cpp": {
+      "sha256": "1dc83b83c8f43d789f29a8b81f4663b2722c780d69730b6b0841eeda03d05d78",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.30.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.31.cpp": {
+      "sha256": "a95a034a87e1117d0096ea23bfa936c68cd2a2a771a58d946ca2c06c89245017",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.31.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.32.cpp": {
+      "sha256": "1236f57bf06eedb328b9ccef6a3e6990c1326139f280d7ac81252b072689dcb7",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.32.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.33.cpp": {
+      "sha256": "9967aac9ff905b8c048347ea9d4775d4d024a42853b556bd2b45fa2e0022e495",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.33.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.34.cpp": {
+      "sha256": "4daaaf07cdc6bc865774c0d5d1a80aa4ab050d71c096b122122699b17d0eebe7",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.34.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.35.cpp": {
+      "sha256": "654be77d78c31687e14eafe595f0362b191e482007c28db251480216c68210b3",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.35.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.36.cpp": {
+      "sha256": "5fafcd817ceb3e58f28912d38ff0a2f4cbfff2f6b14e54c5769c4ddbff829e8b",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.36.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.37.cpp": {
+      "sha256": "31d8a819697ea5fa10865f7ba351bc6ff6cadc9784b91f061351cefcb3f49e6d",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.37.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.38.cpp": {
+      "sha256": "d622b27ef2ea628eeb157c7fe59dee0c1374667a1cdcb51f805ba5b4ca7b7a62",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.38.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.39.cpp": {
+      "sha256": "91f29aa974e6e0dd7c38ea73c4c4ab1cfc97e34da3af11b5e0b82ca602cae0b0",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.39.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.4.cpp": {
+      "sha256": "54a2027de7fe05f4ad7ef6f26fa588c77853a6451e1e356cecf8b21991885e1f",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.4.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.40.cpp": {
+      "sha256": "9b76616afccf4063582d0d91add3170703c6dd15fbd25f46a00a9729ecaddc19",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.40.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.41.cpp": {
+      "sha256": "4acc04657cfc8cd34af1ffd970630479d6e405f63b18f17ec7df15aefc9e55e4",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.41.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.42.cpp": {
+      "sha256": "53a341de80181ecf861fe6e471eac7e0ed5463f5397daf43da341c405234a96c",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.42.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.43.cpp": {
+      "sha256": "a5b5db7e69e0d99500d59222a83379ec9c3b86c65d387645f7dd804c108bba2d",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.43.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.44.cpp": {
+      "sha256": "98140fe1f04badcb78f131e75677461b74ca63c2e6f3c7717e34f89e85c11a57",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.44.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.45.cpp": {
+      "sha256": "03add5d61801e4b6d56abe76d8b794d7124881d5c9292f9a9d8219684606c971",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.45.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.46.cpp": {
+      "sha256": "eb63a0893134c24ebb9bf35d9841e1c9a4d1155d033314c7f6dcce2d4168735f",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.46.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.47.cpp": {
+      "sha256": "5ca1600068b614da96fce2ffc6410c7327d6a92265bbe737f6257c4eb8aa4603",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.47.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.48.cpp": {
+      "sha256": "8f8ae88910e576060950c4b6977bcf91f6bc8643388a675b61b73478c68904a9",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.48.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.49.cpp": {
+      "sha256": "fc2099cdddd2fd113cce2914036ee71365b989eaca5e15a8354ac4ead4c0453d",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.49.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.5.cpp": {
+      "sha256": "c6067eff2f96bb307a252741ad5412e2e5a88132293c807ff7b2039fd4e5c8ad",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.5.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.50.cpp": {
+      "sha256": "4f96da8eafba993b477a8b8dc8174453c50cd75ec5221136e83a0ec5fcfde08b",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.50.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.51.cpp": {
+      "sha256": "9cbbe5be97bec3292a9288ed17cd84e0b5e4370fcae11583f7eca0e93c528e12",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.51.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.52.cpp": {
+      "sha256": "f639229015badbd0524ba8967a6140fc9158ddfbf386c30068a356cc98bc98a7",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.52.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.53.cpp": {
+      "sha256": "74f510e8ca967144f3e312a1f8f1cee1418f391f88229c785a8e875c1ac7c09e",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.53.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.54.cpp": {
+      "sha256": "4250085d22e71cc7db4b93825d9a2010453ee63935035fb2f9695b9c6a5bc2a2",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.54.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.55.cpp": {
+      "sha256": "06d0fca2e904200497ca74f46edf2f94b5a360c17490fbb7d21f2c7fd5ad3521",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.55.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.56.cpp": {
+      "sha256": "1c789f8da17d2fc0d7a9b7cca470cd9fb131d32d52e58cce8237e4caa7067502",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.56.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.57.cpp": {
+      "sha256": "33a2996973eeede730e441bb3d1fe61e06a929664d08867aebea69d204f12502",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.57.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.58.cpp": {
+      "sha256": "8baea7d84884909b12b2687cff4aaf6d5074034a145b44a8edfc3750a16eddbe",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.58.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.59.cpp": {
+      "sha256": "a79c9608788ecba1b0477a3f559f346fd7141668317341118f348b0d93f0b951",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.59.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.6.cpp": {
+      "sha256": "af1aa5fbd5d722cc7f5ae4db7d76f1382685f3d50bb8b249eb890e601c08da1b",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.6.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.60.cpp": {
+      "sha256": "d6743ee73518a8e173a9a6d32300324ee064d0fc39f565355716b41f1b656252",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.60.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.61.cpp": {
+      "sha256": "92ae62186f8acc3f60a5db07f3c702ae8dd845226c321bad1308dee99807819d",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.61.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.62.cpp": {
+      "sha256": "a0b09202df45762ba4fd3502ac76c8015f3fc2ce4eda8d1a85b72f1be89f6ce2",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.62.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.63.cpp": {
+      "sha256": "7ddef66c2407523c1c2a34206d32260c715eb5f4d714b0a539777e57ed63a3b4",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.63.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.64.cpp": {
+      "sha256": "73078ec9937f2f229eabcf0fb8e8b678e9b6685fee9be63054978f9bde5cd137",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.64.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.65.cpp": {
+      "sha256": "a9471e9be3c9abf1493ef2afe575044a7788dda986a8ae906d193d45380bc36e",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.65.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.66.cpp": {
+      "sha256": "28a9aee752da618d6b223df0f70fcbc012bc1ddc43af27b40fe90effa5c7da67",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.66.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.67.cpp": {
+      "sha256": "57f2b8c11c29748a5d625298df70a9b5d0753b075b4b72e207b45aa0c784dbb9",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.67.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.68.cpp": {
+      "sha256": "156ff5ce7f461ac1c68fb4dfce295e950533bb2f7321f54a64fc9e7125662144",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.68.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.69.cpp": {
+      "sha256": "a042363fd8f5c414a0ecd5fa395e16384066d4f8b8cd6d9bbf6f4ebf137e5104",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.69.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.7.cpp": {
+      "sha256": "7a4626714e01fec4ba368ea212d31e5a7fe03a07e847ee79e29fd0b59a479163",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.7.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.70.cpp": {
+      "sha256": "2efd03fecaeb3014374be634df8ee1130fb825b84a9754d9d0d66a357a415a9d",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.70.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.71.cpp": {
+      "sha256": "e9062dcec75a1e8c7fe3186b876536504af654ac32e34b231f3b0f9d48228191",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.71.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.72.cpp": {
+      "sha256": "b734d89b8e3fcb284a0f52e3b8eb7d9b8d05109bebf1360b2c1b11640afa774b",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.72.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.73.cpp": {
+      "sha256": "107197fa589fc4b7f43b383cc4dd9cd216ce380a3cf6d7c46a20168f1f243a84",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.73.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.74.cpp": {
+      "sha256": "d8330781f00e7d4c953dd1798509c10abed80a13890cd746e8b5961869147d45",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.74.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.75.cpp": {
+      "sha256": "610e4568e1230d691471de96cb1303f7d9d8d4a0dca9b2dc965c0e8f979e2802",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.75.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.76.cpp": {
+      "sha256": "7a337f68f31b306e39c9951e4af3b741507fdc926eec71f3a360962e38309724",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.76.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.77.cpp": {
+      "sha256": "c4aae634f4b10db2aa95212fcc4c3d7d98e873251a5eb3fd9f45cccb1be28190",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.77.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.78.cpp": {
+      "sha256": "3cbef8e97907bb3d22be7c5b144f0212e8b1d6058e3a56e81861598dfbb09b26",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.78.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.79.cpp": {
+      "sha256": "22ebdb134dd771bc81ebfc5339e429ba34a4728368a70724b3f59d90581e4a3a",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.79.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.8.cpp": {
+      "sha256": "7f31e7926badbe6961d3d88ee59e7e7569639b1e56148d70f5636919df7e864e",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.8.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.80.cpp": {
+      "sha256": "781cc45d20676588a79866c47e829989cf9261a24571d0b42390df2e93aa6908",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.80.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.81.cpp": {
+      "sha256": "af13dfc5502085203094105fdd0b1f7569d6a42ead7551663a62d50e9c0f7b66",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.81.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.82.cpp": {
+      "sha256": "04bd84a5244be11dc412c378920eddbc33c86266928b331b313fb4294a2d5fc4",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.82.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.83.cpp": {
+      "sha256": "86f2758851a921ff4799762661a4a8134c7b0d85da5802fea0cb05004be11e29",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.83.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.84.cpp": {
+      "sha256": "62feccac59e591a1c351ca445129be0b88684403419c4106f182c69e0b8ee48f",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.84.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.85.cpp": {
+      "sha256": "56190c6af5189f0287f310664ac20de4ea8a8a637af924124d0fb86a046a9111",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.85.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.86.cpp": {
+      "sha256": "68c94cb0c09a2230a4902c1307b7a9840aa0855d781df78622432fbd4612b318",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.86.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.87.cpp": {
+      "sha256": "a4d613a27d62b71012dade1562c8d5b4ed5bc51cebabe6847dfdc8f50a59925d",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.87.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.88.cpp": {
+      "sha256": "a9203ac332dbefd6be73749a2a2f7a5aaab7ce4446ff6e1a16281e5aec956ea5",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.88.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.9.cpp": {
+      "sha256": "6c33c0dc28c2a34a4252b85624ccf37c838829b36262abbfc44a96cce30f7248",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_recomp.9.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_register.cpp": {
+      "sha256": "e971ddcecf5dc9b4f261e56b0d34d7163023ad6adb6a01cf62ce00cd265e1a14",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/gta4_register.cpp",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/rexglue.cmake": {
+      "sha256": "efae4701f3e26b355a3593fbcc715c66e9cb0b5e79b0e1d8dc096fb21e40d667",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/rexglue.cmake",
+      "text": true
+    },
+    "glue/rexglue-sdk-main/gta4-recomp/generated/sources.cmake": {
+      "sha256": "f187cfe04593158978cdce1dde9ded4a459c2504bf521d675e4c00526ab5ee8a",
+      "source": "glue/rexglue-sdk-main/gta4-recomp/generated/sources.cmake",
+      "text": true
+    }
+  }
+}

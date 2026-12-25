@@ -1,0 +1,56 @@
+// HIZ CULL (recorder: quest/hiz/hiz_rec.inc): level 0 of BOTH conservative channels of one eye's opaque depth (the
+// X2 copy 822, reversed-Z: 1 near, 0 far / sky), every frame (or one eye per frame). For each texel's integer
+// footprint [x*f, min(x*f+f, w)) x [y*f, min(y*f+f, h)):
+//   far  = the SMALLEST raw value (the farthest surface) of EVERY source pixel - as hiz_l0.comp;
+//   near = the LARGEST raw value (the nearest surface) of every source pixel.
+// NaN / negative pixel -> far 0, near 1 (unknown); a texel whose footprint is not wholly inside the eye's displayed
+// window -> far 0, near 1. Host reference: quest/hiz/hiz_cull.h L0Texel2. The footprint is walked in 2x2 blocks (4
+// texelFetch per step, the design's fallback for textureGather on a depth view); the loop is bounded (f <= 32,
+// refused on the CPU above that). flags bit 1 "skeleton": ONE fetch per texel (the pass' fixed cost; not
+// conservative - the title never uses such a frame).
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform texture2D src;
+layout(set = 0, binding = 1, std430) writeonly buffer Out { float v[]; } dst;
+layout(push_constant) uniform Push {
+  ivec4 src_f;   // x, y = the source extent read; z = f; w = the far channel's offset (floats)
+  ivec4 dst_wh;  // x, y = the level-0 extent; z = flags (1 skeleton); w = the near channel's offset (floats)
+  ivec4 win;     // the window: x0, y0, x1, y1 (half-open, source pixels)
+} pc;
+void Take(float d, inout float lo, inout float hi) {
+  const bool ok = d >= 0.0;  // (false for NaN)
+  lo = ok ? min(lo, d) : 0.0;
+  hi = ok ? max(hi, d) : 1.0;
+}
+void main() {
+  const ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+  if (p.x >= pc.dst_wh.x || p.y >= pc.dst_wh.y) return;
+  const int f = pc.src_f.z;
+  const ivec2 a = p * f;
+  const ivec2 b = min(a + ivec2(f), pc.src_f.xy);
+  float lo = 1.0, hi = 0.0;
+  if (a.x < pc.win.x || a.y < pc.win.y || b.x > pc.win.z || b.y > pc.win.w) {
+    lo = 0.0;
+    hi = 1.0;
+  } else if ((pc.dst_wh.z & 1) != 0) {
+    Take(texelFetch(src, a, 0).r, lo, hi);
+  } else {
+    for (int y = 0; y < 32; y += 2) {
+      if (a.y + y >= b.y) break;
+      const bool y1 = a.y + y + 1 < b.y;
+      for (int x = 0; x < 32; x += 2) {
+        if (a.x + x >= b.x) break;
+        const ivec2 q = a + ivec2(x, y);
+        const bool x1 = q.x + 1 < b.x;
+        Take(texelFetch(src, q, 0).r, lo, hi);
+        if (x1) Take(texelFetch(src, q + ivec2(1, 0), 0).r, lo, hi);
+        if (y1) Take(texelFetch(src, q + ivec2(0, 1), 0).r, lo, hi);
+        if (x1 && y1) Take(texelFetch(src, q + ivec2(1, 1), 0).r, lo, hi);
+      }
+    }
+  }
+  const int i = p.y * pc.dst_wh.x + p.x;
+  dst.v[pc.src_f.w + i] = lo;
+  dst.v[pc.dst_wh.w + i] = hi;
+}

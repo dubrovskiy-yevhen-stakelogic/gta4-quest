@@ -1,0 +1,56 @@
+// R7 v2 D3, pass S: a workgroup of 64 per entry: the exclusive prefix of its chunks' kept
+// counts per eye (in place: NdGcChunk.off becomes the triangle offset of the chunk inside the
+// eye's region) and the two VkDrawIndexedIndirectCommand of NdGcArgs: {3 kept, 1, out_base (+
+// NdRightRegion for the right eye), base_vertex, first_instance}. Integer only.
+// Built by quest/tools/nd/build_gc_shaders.sh into nd_gc_scan_comp_spv.h.
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "nd_gc_common.glsl"
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+shared uint s_scan[2][64];
+
+void main() {
+  const uint e = gl_WorkGroupID.x;
+  const uint lid = gl_LocalInvocationID.x;
+  if (e >= pc.entry_count) return;  // uniform over the workgroup
+  const uint tris = NdEntryWord(e, kETris), flags = NdEntryWord(e, kEFlags);
+  const uint base = NdEntryWord(e, kEChunkBase);
+  const uint n = (tris + 63u) / 64u;
+  uint running[2] = uint[2](0u, 0u);
+  for (uint s = 0u; s < n; s += 64u) {
+    const uint c = s + lid;
+    uint cnt[2] = uint[2](0u, 0u);
+    if (c < n)
+      for (uint eye = 0u; eye < 2u; ++eye) cnt[eye] = NdLd(pc.chunks, (base + c) * kChunkBytes + 16u + 4u * eye);
+    for (uint eye = 0u; eye < 2u; ++eye) s_scan[eye][lid] = cnt[eye];
+    barrier();
+    for (uint d = 1u; d < 64u; d <<= 1) {
+      uint add[2] = uint[2](0u, 0u);
+      if (lid >= d)
+        for (uint eye = 0u; eye < 2u; ++eye) add[eye] = s_scan[eye][lid - d];
+      barrier();
+      for (uint eye = 0u; eye < 2u; ++eye) s_scan[eye][lid] += add[eye];
+      barrier();
+    }
+    if (c < n)
+      for (uint eye = 0u; eye < 2u; ++eye)
+        NdSt(pc.chunks, (base + c) * kChunkBytes + 16u + 4u * eye, running[eye] + s_scan[eye][lid] - cnt[eye]);
+    for (uint eye = 0u; eye < 2u; ++eye) running[eye] += s_scan[eye][63];
+    barrier();
+  }
+  if (lid == 0u) {
+    const bool index32 = (flags & kFlagIndex32) != 0u;
+    const uint out_base = NdEntryWord(e, kEOutBase);
+    const uint at = NdEntryWord(e, kEArgs) * kArgsBytes;
+    for (uint eye = 0u; eye < 2u; ++eye) {
+      const uint o = at + 20u * eye;
+      NdSt(pc.args, o, 3u * running[eye]);
+      NdSt(pc.args, o + 4u, 1u);
+      NdSt(pc.args, o + 8u, out_base + (eye == 1u ? NdRightRegion(tris, index32) : 0u));
+      NdSt(pc.args, o + 12u, NdEntryWord(e, kEBaseVertex));
+      NdSt(pc.args, o + 16u, NdEntryWord(e, kEFirstInstance));
+    }
+  }
+}

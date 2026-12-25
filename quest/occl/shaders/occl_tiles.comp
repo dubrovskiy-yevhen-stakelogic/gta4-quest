@@ -1,0 +1,67 @@
+// OCCL 1224 (recorder: quest/occl/occl_rec.inc): one eye's occluder tiles from the AppSW P2 depth image (R32F, layer =
+// eye, reversed-Z raw: 1 near, 0 far / sky; each texel already the farthest of 2x2 eye pixels). One invocation per
+// tile of 6x6 texels: farthest raw, nearest raw and the largest silhouette step of raw going +x, -x, +y, -y (a step
+// both neighbours repeat is a slanted plane, not a silhouette). 108 loads per tile, no arrays, no groupshared. Host
+// reference: quest/occl/occl_logic.h FoldTiles (bit layout: Node).
+#version 450
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0, r32f) uniform readonly image2DArray src;
+layout(set = 0, binding = 1, std430) writeonly buffer Out { uvec4 v[]; } dst;
+layout(push_constant) uniform Push {
+  ivec4 dim;  // x, y = tiles; z = the layer (eye); w = the first node
+  ivec4 win;  // the texels that hold this frame's picture: x0, y0, x1, y1 (half-open)
+} pc;
+const int kTile = 6;
+bool In(ivec2 p) { return all(greaterThanEqual(p, pc.win.xy)) && all(lessThan(p, pc.win.zw)); }
+float At(ivec2 p) {
+  const float r = imageLoad(src, ivec3(p, pc.dim.z)).r;
+  return r >= 0.0 ? min(r, 1.0) : 0.0;  // (NaN / negative: far)
+}
+uint CodeDown(float r) { return r > 0.0 ? floatBitsToUint(r) >> 14 : 0u; }
+uint CodeUp(float r) { return r > 0.0 ? (floatBitsToUint(min(r, 1.0)) + 0x3FFFu) >> 14 : 0u; }
+float Jump(float before, float after, float up) {
+  return up > 0.0 ? max(up - max(0.0, min(before, after)), up * 0.125) : 0.0;
+}
+// One line of the tile along `d`: the texels o + i d, i = -1 .. 7, as a sliding window of four.
+void Line(ivec2 o, ivec2 d, inout float lo, inout float hi, inout vec2 j, inout bool any_texel) {
+  bool a_in = In(o - d), b_in = In(o), c_in = In(o + d);
+  float a = a_in ? At(o - d) : 0.0, b = b_in ? At(o) : 0.0, c = c_in ? At(o + d) : 0.0;
+  for (int i = 0; i < kTile; ++i) {
+    const ivec2 e = o + d * (i + 2);
+    const bool e_in = In(e);
+    const float f = e_in ? At(e) : 0.0;
+    if (b_in) {
+      any_texel = true;
+      lo = min(lo, b);
+      hi = max(hi, b);
+      if (c_in) {
+        const float d0 = a_in ? b - a : 0.0, d1 = c - b, d2 = e_in ? f - c : 0.0;
+        j.x = max(j.x, Jump(d0, d2, d1));
+        j.y = max(j.y, Jump(-d0, -d2, -d1));
+      }
+    }
+    a = b, a_in = b_in;
+    b = c, b_in = c_in;
+    c = f, c_in = e_in;
+  }
+}
+void main() {
+  const ivec2 t = ivec2(gl_GlobalInvocationID.xy);
+  if (t.x >= pc.dim.x || t.y >= pc.dim.y) return;
+  const ivec2 o = t * kTile;
+  float lo = 1.0, hi = 0.0;
+  vec2 jx = vec2(0.0), jy = vec2(0.0);
+  bool any_texel = false;
+  for (int i = 0; i < kTile; ++i) {
+    Line(o + ivec2(0, i), ivec2(1, 0), lo, hi, jx, any_texel);
+    Line(o + ivec2(i, 0), ivec2(0, 1), lo, hi, jy, any_texel);
+  }
+  uvec4 v = uvec4(0xFFFFu, 0u, 0u, 1u);  // unknown: far = 0, flag
+  if (any_texel) {
+    v.x = (0xFFFFu - CodeDown(lo)) | (CodeUp(hi) << 16);
+    v.y = CodeUp(jx.x) | (CodeUp(jx.y) << 16);
+    v.z = CodeUp(jy.x) | (CodeUp(jy.y) << 16);
+    v.w = 0u;
+  }
+  dst.v[pc.dim.w + t.y * pc.dim.x + t.x] = v;
+}

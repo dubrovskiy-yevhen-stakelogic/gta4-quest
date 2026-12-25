@@ -1,0 +1,34 @@
+// APPSW_WIN (GPU ideas): xr_appsw_depth.comp restricted to a window of the target (debug.gta4.xr_appsw_win >= 1 only;
+// the players' path keeps xr_appsw_depth.comp). The texel p = gl_GlobalInvocationID.xy + win.xy; texels at or past
+// win.zw / dst_size are not written. The downsample arithmetic from p on is xr_appsw_depth.comp's, statement for
+// statement (the same 2x2, the same min): inside the window the value is the whole dispatch's, bit for bit (device
+// oracle: D2 view a = xr_appsw_depth.comp over the whole target vs view b = this shader). dst_size.w = 1: write the
+// sentinel -1.0 instead (verify / negative control: the target outside the window). One dispatch per eye, 8 x 8
+// threads.
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform texture2D src;
+layout(set = 0, binding = 1, r32f) uniform writeonly image2DArray dst;
+layout(push_constant) uniform Push {
+  ivec4 src_size;  // x, y = the source extent read (logical); z, w unused
+  ivec4 dst_size;  // x, y = the target extent; z = the layer (eye); w = 0 downsample, 1 sentinel fill
+  ivec4 win;       // x0, y0, x1, y1: the target texels written (half-open)
+} pc;
+void main() {
+  const ivec2 p = ivec2(gl_GlobalInvocationID.xy) + pc.win.xy;
+  if (p.x >= pc.win.z || p.y >= pc.win.w) return;
+  if (p.x >= pc.dst_size.x || p.y >= pc.dst_size.y) return;
+  if (pc.dst_size.w == 1) {
+    imageStore(dst, ivec3(p, pc.dst_size.z), vec4(-1.0, 0.0, 0.0, 0.0));
+    return;
+  }
+  const vec2 c = (vec2(p) + 0.5) * vec2(pc.src_size.xy) / vec2(pc.dst_size.xy);
+  const ivec2 hi = pc.src_size.xy - 1;
+  const ivec2 b = ivec2(floor(c - 0.5));
+  const float d0 = texelFetch(src, clamp(b, ivec2(0), hi), 0).r;
+  const float d1 = texelFetch(src, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).r;
+  const float d2 = texelFetch(src, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).r;
+  const float d3 = texelFetch(src, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).r;
+  imageStore(dst, ivec3(p, pc.dst_size.z), vec4(min(min(d0, d1), min(d2, d3)), 0.0, 0.0, 0.0));
+}

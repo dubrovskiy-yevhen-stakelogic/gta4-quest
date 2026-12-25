@@ -1,0 +1,25 @@
+// The eye depth (d810 after H3, reverse-Z, sampled through its DEPTH-aspect view) at motion-vector resolution, the
+// FARTHEST of the 2x2 source texels around the target texel's centre (reverse-Z: far = min; the sky's cleared d = 0
+// stays 0), into one layer of the R32F 2-layer target (layer = eye: the recorder dispatches the left eye with the
+// image's view and the right eye with its stereo twin view). One dispatch per eye, 8 x 8 threads.
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform texture2D src;
+layout(set = 0, binding = 1, r32f) uniform writeonly image2DArray dst;
+layout(push_constant) uniform Push {
+  ivec4 src_size;  // x, y = the source extent read (logical); z, w unused
+  ivec4 dst_size;  // x, y = the target extent; z = the layer (eye); w unused
+} pc;
+void main() {
+  const ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+  if (p.x >= pc.dst_size.x || p.y >= pc.dst_size.y) return;
+  const vec2 c = (vec2(p) + 0.5) * vec2(pc.src_size.xy) / vec2(pc.dst_size.xy);
+  const ivec2 hi = pc.src_size.xy - 1;
+  const ivec2 b = ivec2(floor(c - 0.5));
+  const float d0 = texelFetch(src, clamp(b, ivec2(0), hi), 0).r;
+  const float d1 = texelFetch(src, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).r;
+  const float d2 = texelFetch(src, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).r;
+  const float d3 = texelFetch(src, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).r;
+  imageStore(dst, ivec3(p, pc.dst_size.z), vec4(min(min(d0, d1), min(d2, d3)), 0.0, 0.0, 0.0));
+}

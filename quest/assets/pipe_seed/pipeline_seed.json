@@ -1,0 +1,422 @@
+{
+ "verdict": "ok",
+ "refusal": "",
+ "hash_impl": "pure",
+ "record_size": 1608,
+ "build": "bd95e12a9adf9485",
+ "cap": 1024,
+ "game_cap": 4096,
+ "inputs": [
+  {
+   "path": "seedB.recipes",
+   "verdict": "ok",
+   "bytes": 842632,
+   "count": 524,
+   "kept": 524,
+   "dupes": 0,
+   "dropped": {},
+   "md5": "a6a7f98dcbfb749ace10100a8c730988"
+  },
+  {
+   "path": "launch_1.recipes",
+   "verdict": "ok",
+   "bytes": 628768,
+   "count": 391,
+   "kept": 3,
+   "dupes": 388,
+   "dropped": {},
+   "md5": "1928d728d93fbf3b3c055086d8835377"
+  },
+  {
+   "path": "launch_4.recipes",
+   "verdict": "ok",
+   "bytes": 321640,
+   "count": 200,
+   "kept": 0,
+   "dupes": 200,
+   "dropped": {},
+   "md5": "a0c6390ee4cb111eba4673d8357b90ce"
+  },
+  {
+   "path": "launch_5.recipes",
+   "verdict": "ok",
+   "bytes": 646456,
+   "count": 402,
+   "kept": 7,
+   "dupes": 395,
+   "dropped": {},
+   "md5": "65814c61824f7a8dd4f03f83c9b1aa9a"
+  },
+  {
+   "path": "launch_6.recipes",
+   "verdict": "ok",
+   "bytes": 529072,
+   "count": 329,
+   "kept": 0,
+   "dupes": 329,
+   "dropped": {},
+   "md5": "bfafc9e5229399bbc0b642775ce7adda"
+  },
+  {
+   "path": "launch_7.recipes",
+   "verdict": "ok",
+   "bytes": 519424,
+   "count": 323,
+   "kept": 4,
+   "dupes": 319,
+   "dropped": {},
+   "md5": "ba0fab8e91172b06c71f8651964a08c7"
+  },
+  {
+   "path": "launch_8.recipes",
+   "verdict": "ok",
+   "bytes": 630376,
+   "count": 392,
+   "kept": 5,
+   "dupes": 387,
+   "dropped": {},
+   "md5": "dbe8abb11216987e48ff4f70f9cc5ad5"
+  },
+  {
+   "path": "launch_9.recipes",
+   "verdict": "ok",
+   "bytes": 615904,
+   "count": 383,
+   "kept": 5,
+   "dupes": 378,
+   "dropped": {},
+   "md5": "1b4aefdabf1bcdd3bed648a50a5f21b8"
+  },
+  {
+   "path": "launch_10.recipes",
+   "verdict": "ok",
+   "bytes": 578920,
+   "count": 360,
+   "kept": 2,
+   "dupes": 358,
+   "dropped": {},
+   "md5": "6cb2faffddf6e48f30c27fcd9e1b40d8"
+  },
+  {
+   "path": "launch_11.recipes",
+   "verdict": "ok",
+   "bytes": 609472,
+   "count": 379,
+   "kept": 1,
+   "dupes": 378,
+   "dropped": {},
+   "md5": "7cbf3b2ef4b9edd90e066a368ac78812"
+  },
+  {
+   "path": "launch_12.recipes",
+   "verdict": "ok",
+   "bytes": 577312,
+   "count": 359,
+   "kept": 3,
+   "dupes": 356,
+   "dropped": {},
+   "md5": "7cce65e444a1b8631bbc57387d9767c3"
+  },
+  {
+   "path": "launch_13.recipes",
+   "verdict": "ok",
+   "bytes": 659320,
+   "count": 410,
+   "kept": 0,
+   "dupes": 410,
+   "dropped": {},
+   "md5": "5ebc4c517534572fd51b4cb36f3cd86c"
+  },
+  {
+   "path": "launch_14.recipes",
+   "verdict": "ok",
+   "bytes": 615904,
+   "count": 383,
+   "kept": 1,
+   "dupes": 382,
+   "dropped": {},
+   "md5": "a0c05e0be2e72a2c884c6bde87cfc642"
+  },
+  {
+   "path": "launch_15.recipes",
+   "verdict": "ok",
+   "bytes": 596608,
+   "count": 371,
+   "kept": 4,
+   "dupes": 367,
+   "dropped": {},
+   "md5": "2c764a06c97b9dd030d18ad045ba0f66"
+  },
+  {
+   "path": "launch_16.recipes",
+   "verdict": "ok",
+   "bytes": 564448,
+   "count": 351,
+   "kept": 0,
+   "dupes": 351,
+   "dropped": {},
+   "md5": "66cad431a1ce39abce3280642a1880b6"
+  },
+  {
+   "path": "launch_17.recipes",
+   "verdict": "ok",
+   "bytes": 541936,
+   "count": 337,
+   "kept": 0,
+   "dupes": 337,
+   "dropped": {},
+   "md5": "34a80f5bb2442b2ed9c8a9213ab44292"
+  },
+  {
+   "path": "launch_18.recipes",
+   "verdict": "ok",
+   "bytes": 572488,
+   "count": 356,
+   "kept": 8,
+   "dupes": 348,
+   "dropped": {},
+   "md5": "f53d724f2862eca90be85cd1c13b088c"
+  },
+  {
+   "path": "launch_19.recipes",
+   "verdict": "ok",
+   "bytes": 599824,
+   "count": 373,
+   "kept": 7,
+   "dupes": 366,
+   "dropped": {},
+   "md5": "d5471535ceb9786de09a0d8d77b73bad"
+  },
+  {
+   "path": "launch_20.recipes",
+   "verdict": "ok",
+   "bytes": 530680,
+   "count": 330,
+   "kept": 3,
+   "dupes": 327,
+   "dropped": {},
+   "md5": "316a3b20df9ba04384033ce7197df1b2"
+  },
+  {
+   "path": "launch_21.recipes",
+   "verdict": "ok",
+   "bytes": 464752,
+   "count": 289,
+   "kept": 4,
+   "dupes": 285,
+   "dropped": {},
+   "md5": "190322feb5195a5c214b389f34a35be9"
+  },
+  {
+   "path": "launch_1.recipes",
+   "verdict": "ok",
+   "bytes": 630376,
+   "count": 392,
+   "kept": 0,
+   "dupes": 392,
+   "dropped": {},
+   "md5": "0a68ab6c1818317d8a4fd78a708c9f81"
+  },
+  {
+   "path": "launch_2.recipes",
+   "verdict": "ok",
+   "bytes": 599824,
+   "count": 373,
+   "kept": 0,
+   "dupes": 373,
+   "dropped": {},
+   "md5": "8d864c2351514765f16e37aa7f40a5e3"
+  },
+  {
+   "path": "launch_3.recipes",
+   "verdict": "ok",
+   "bytes": 582136,
+   "count": 362,
+   "kept": 0,
+   "dupes": 362,
+   "dropped": {},
+   "md5": "2ae63819e34224e0726c881cd822a252"
+  },
+  {
+   "path": "launch_4.recipes",
+   "verdict": "ok",
+   "bytes": 554800,
+   "count": 345,
+   "kept": 0,
+   "dupes": 345,
+   "dropped": {},
+   "md5": "a582ecca96782a822f24cf8b149c9dd8"
+  },
+  {
+   "path": "launch_5.recipes",
+   "verdict": "ok",
+   "bytes": 585352,
+   "count": 364,
+   "kept": 0,
+   "dupes": 364,
+   "dropped": {},
+   "md5": "12156bba5dc6cc4957520c52a1dad6ac"
+  },
+  {
+   "path": "launch_6.recipes",
+   "verdict": "ok",
+   "bytes": 615904,
+   "count": 383,
+   "kept": 0,
+   "dupes": 383,
+   "dropped": {},
+   "md5": "cea7715ece4e77465800943406bccf2b"
+  },
+  {
+   "path": "launch_1.recipes",
+   "verdict": "ok",
+   "bytes": 654496,
+   "count": 407,
+   "kept": 0,
+   "dupes": 407,
+   "dropped": {},
+   "md5": "50ee9d836840287af7c3ad36ea60a345"
+  }
+ ],
+ "conflicts": [],
+ "records_in": 9868,
+ "dropped": {},
+ "dupes": 9287,
+ "unique": 581,
+ "dropped_cap": 0,
+ "records_out": 581,
+ "stencil_inert": 84,
+ "variant_records": 62,
+ "records_out_user": 524,
+ "in_inputs_hist": {
+  "6": 31,
+  "20": 10,
+  "14": 13,
+  "8": 20,
+  "12": 6,
+  "3": 32,
+  "26": 44,
+  "7": 9,
+  "19": 19,
+  "9": 7,
+  "27": 156,
+  "18": 16,
+  "21": 9,
+  "5": 25,
+  "13": 7,
+  "25": 32,
+  "22": 14,
+  "4": 22,
+  "16": 8,
+  "11": 9,
+  "24": 17,
+  "10": 6,
+  "17": 9,
+  "23": 11,
+  "15": 6,
+  "2": 6,
+  "1": 37
+ },
+ "shader_pairs": 336,
+ "top_shader_pairs": [
+  [
+   "672d97058ac7790b/d72b5cf469e02c54",
+   18
+  ],
+  [
+   "dff8048e687a2878/645bdbaa97dcb9da",
+   16
+  ],
+  [
+   "5e7c32c4ef6771c0/645bdbaa97dcb9da",
+   10
+  ],
+  [
+   "06b44f52e20ce728/894ba410f46f7bc8",
+   8
+  ],
+  [
+   "ad3e412af420299a/0000000000000000",
+   6
+  ],
+  [
+   "606caae14a8d7016/0000000000000000",
+   5
+  ],
+  [
+   "eede82bf6ef9eb9e/a802d3361c32c226",
+   5
+  ],
+  [
+   "7844410263cc9c0a/dc2393a645267b81",
+   5
+  ],
+  [
+   "bea7396a3be25f1e/6f86203ff3959a89",
+   4
+  ],
+  [
+   "9b99788ee8667498/47fa2af775a1d6c1",
+   4
+  ]
+ ],
+ "prewarm_cold_s": 33.5,
+ "prewarm_warm_s": 0.6,
+ "target": "pvar",
+ "output": "pipeline_seed.recipes",
+ "output_bytes": 934288,
+ "output_check": "ok",
+ "output_md5": "dc438f2b080a6d2c7d0cb0937c505b70",
+ "refresh": {
+  "basis_md5": "f60b6529f58792265a63a2c6cad911e7",
+  "capture": "q3lock27_help/seed/launch_1_bundled.recipes",
+  "capture_md5": "323893bd28733fe734a5b14a94ec7287",
+  "capture_apk_md5": "1799e13930a7fc428dd821d4f56deabf",
+  "replaced": 8,
+  "preserved": 573,
+  "changed_fields": [
+   "recipe.shaders[1].code_hash"
+  ],
+  "merge_recheck": {
+   "records": 581,
+   "duplicates": 568,
+   "conflicts": 0
+  }
+ },
+ "refresh38": {
+  "basis_md5": "6833f47f1ae5e4bfc6ef897a7d84172b",
+  "basis_rejected": 13,
+  "captures": [
+   {
+    "path": "q3lock36_copy/show_3",
+    "md5": "2f254496703bc8b97c74793d79e2c412",
+    "apk_md5": "d3519053024406bd6bbab458c17751cc",
+    "role": "rejected_keys_reference"
+   },
+   {
+    "path": "q3lock36_copy/rom8_c",
+    "md5": "c549fe5d1ffcb7a858dc0ae62837da30",
+    "apk_md5": "d3519053024406bd6bbab458c17751cc"
+   },
+   {
+    "path": "20261220_210510/day",
+    "md5": "a7bf14183975e8fa2c3947055f133399",
+    "apk_md5": "0c4fe9556e99e664e7c8024463aac434"
+   },
+   {
+    "path": "20261220_210510/night",
+    "md5": "1d76691261b49cefe2e40087e2745e1f",
+    "apk_md5": "0c4fe9556e99e664e7c8024463aac434"
+   }
+  ],
+  "replaced": 3,
+  "preserved": 578,
+  "changed_fields": [
+   "recipe.shaders[1].code_hash"
+  ],
+  "merge_recheck": {
+   "records": 602,
+   "conflicts": 0
+  }
+ }
+}

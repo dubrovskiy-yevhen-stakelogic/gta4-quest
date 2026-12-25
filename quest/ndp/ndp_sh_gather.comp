@@ -1,0 +1,61 @@
+// S1 submit GATHER (gta4_quest_c_sh_cost bit 16384): the record-window copies of an S1 frame (quest/ndp/ndp_sh.h
+// ShWindows:: copies, today ~1500 VkBufferCopy regions of one vkCmdCopyBuffer, ~1.31 us of driver encoding each) as ONE
+// dispatch in A-full's pre-command buffer (quest/ndp/ndp_sh.inc NdpShGatherInto). Compiled by
+// quest/tools/nd/build_sh_gather_shader.sh into ndp_sh_gather_comp.h (kNdpShGatherSpv).
+//
+// One workgroup per op (quest_ndp::ShGaOp, 16 B: src byte offset in the worker constant ring, dst byte offset in the
+// slot's window buffer, the op's 32-bit word count, pad), 64 lanes; lane l moves words l, l + 64, ..., in a loop of a
+// FIXED trip count (kShGaIters = 16: an op is at most 1024 words = 4096 B, the window prefix; the host refuses larger
+// ops and the count is clamped here too, so no loop bound comes from GPU data: GPU hang safety). Bytes move as uint
+// words, never floats: the destination equals the copy's bytes exactly (host-proven: ndp_sh_tests TestGather; the PC
+// GPU: quest/ndp/tests/ndp_sh_gather_gpu.cpp). The host guarantees src, dst and size % 4 == 0 and the ranges inside
+// both buffers (ShGatherOps; anything else takes the copy path, counted).
+//
+// Sources and destinations are buffer device addresses (BDA in compute, as nd_af_block.comp in the same pre-command
+// buffer); every pointer is made from a uvec2 right before its one load or store, inside the branch that uses it (no
+// pointer phi, no pointer in a variable: adreno-psb-phi-link-bug; the build script checks the disassembly).
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer GaRd { uint v; };
+layout(buffer_reference, std430, buffer_reference_align = 4) writeonly buffer GaWr { uint v; };
+
+// quest/ndp/ndp_sh.h ShGaOp (16 bytes).
+struct GaOp {
+  uint src;    // byte offset in the ring
+  uint dst;    // byte offset in the window buffer
+  uint words;  // 32-bit words (1..1024)
+  uint pad;
+};
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer GaOps { GaOp o[]; };
+
+layout(push_constant) uniform GaPush {
+  uvec2 ops;   // the slot's op table
+  uvec2 src;   // the worker constant ring
+  uvec2 dst;   // the slot's window buffer
+  uint op_count;
+  uint pad;
+} pc;
+
+uvec2 GaAdd(uvec2 a, uint bytes) {
+  uint carry;
+  const uint lo = uaddCarry(a.x, bytes, carry);
+  return uvec2(lo, a.y + carry);
+}
+
+void main() {
+  const uint i = gl_WorkGroupID.x;
+  if (i >= pc.op_count) return;
+  const GaOp op = GaOps(pc.ops).o[i];
+  const uint n = min(op.words, 1024u);
+  for (uint k = 0u; k < 16u; ++k) {
+    const uint w = k * 64u + gl_LocalInvocationID.x;
+    if (w < n) {
+      const uint value = GaRd(GaAdd(pc.src, op.src + w * 4u)).v;
+      GaWr(GaAdd(pc.dst, op.dst + w * 4u)).v = value;
+    }
+  }
+}

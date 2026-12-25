@@ -1,0 +1,257 @@
+#version 450
+// O-N5: the compare of one eye of an O-N5 sample. REF = the real HDR (813) after the TITLE lamp segment; ALT = H' (the
+// HDR seeded at the segment head, then the N5 draw); BEFORE = B0 (the HDR seeded at the segment head, untouched); the
+// d810 stencil after the title segment against its copy at the head (the C3 check: the admitted pairs restore every
+// stencil byte they touch).
+// One invocation per pixel; workgroup 8 x 8; counters in shared memory, one global atomic per non-zero word.
+//
+// fp16 ULP = the ordered-integer distance of the stored half bits (value-equal +-0 -> 0; a NaN / inf on one side
+// only = a class mismatch). texelFetch returns the stored fp16 as fp32 exactly; packHalf2x16 gives the bits back.
+// "lit" = REF or ALT differs from BEFORE in RGB (somebody added light there). Windowed = inside the push rectangle
+// (the eye window, else the whole image); the rest is the periphery.
+//
+// Result words (quest/n5/n5_list.h N5CmpWord; the host fills N5CmpInitWord: ~0 for words 13, 42, 43, 49, 50, 53..56,
+// 60..63, else 0):
+//   0 px, 1 lit, 2 lit window, 3 lit periphery, 4 px with any RGB ULP > 0, 5 lit px bit-exact in RGB, 6 cov_miss
+//   (REF moved > 2 ULP from BEFORE, ALT == BEFORE), 7 cov_extra (the converse), 8 alpha differs (REF vs ALT; policy
+//   (a) excludes it from the class), 9 stencil bytes that differ, 10 / 11 max RGB ULP window / periphery (lit px),
+//   12 class mismatches, 13 first differing px (y << 16 | x), 14 / 15 cov_miss / cov_extra in the window, 16..27 the
+//   window ULP histogram, 28..39 the periphery's (bins 0, 1, 2, 3-4, 5-8, 9-16, 17-32, 33-64, 65-256, 257-1024,
+//   > 1024, class), 40 / 41 lost / gain in the window (|REF - BEFORE| exceeds |ALT - BEFORE| by > 16 ULP, or the
+//   converse - a lamp missing where another one lights the pixel; NaN / inf sides excluded). (the stencil term's
+//   diagnostics; no verdict reads them) 42 / 43 the first differing stencil px with its REF / BEFORE byte (min of y <<
+//   21 | x << 10 | byte: both keys pick the same px), 44 / 45 / 46 differing px by class (BEFORE 0xFF -> REF != 0xFF;
+//   BEFORE != 0xFF -> REF 0xFF; other), 47 the OR of REF ^ BEFORE, 48 those in the window, 49..52 their bounding box
+//   x0, y0 (min), x1, y1 (max).
+//   (the coverage diagnostics; no verdict reads them) 53..56 the first cov_miss px (row-major, any window) with the
+//   D/S twin's depth there: min of y << 21 | x << 10 | byte i of floatBitsToUint(depth) (i = 0..3; all four keys pick
+//   the same px); the depth is read from binding 6 when push flags bit 1 is set, else the bytes are 0xFF. (V's
+//   sentinel; no verdict reads them) 57 / 58 / 59 the fp16 R bits of ALT / BEFORE / REF at the sentinel px (push word
+//   3: bit 31 armed, y << 11 | x; n5_list.h N5SentinelPush / N5CmpSentinelCpu), each OR 0x10000; that px is left out
+//   of the RGB words (alpha word 8 and the stencil words keep it: V writes RGB only).
+//   (the G7 diagnostics; no verdict reads them) 60..63 the first cov_extra px IN THE WINDOW (N5 lit it, the title left
+//   BEFORE) with the D/S twin's depth there, keyed as 53..56 (n5_list.h kCwExtKey0, N5CmpCovKeyCpu base). (the
+//   whole-lamp term of the tolerance verdict) 64.. per lamp k < (push flags >> 8) & 0xFF four words: the host's px
+//   rect of lamp k (64 + 4k: x0 | y0 << 16, 65 + 4k: x1 | y1 << 16, inclusive; n5_plan.h N5WholeLampRects), 66 + 4k t4
+//   = the lit px held by lamp k's rect ALONE (no other lamp's rect) where REF moved RGB from BEFORE by more than 4
+//   ULP, 67 + 4k n5 = those px where ALT's RGB bits differ from BEFORE's (n5_list.h N5CmpLampCpu,
+//   N5ParseLampWords: a lamp with t4 > 0 and n5 = 0 is lost whole). The loop over the rects is bounded by 255
+//   (n5_list.h kN5CmpMaxLamps - D's B list holds up to 255 lamps; the eye's words padded to 256 lamps). (va) lamp 255
+//   has no rect (the loop stops at 255 lamps): its counter words carry the eye's visible light, over every lit px -
+//   1086 (n5_list.h kCwVaT4) the px where REF's RGB is more than 4 ULP from BEFORE's, 1087 (kCwVaN4) those where ALT's
+//   is (class mismatches included; N5CmpVaCpu). The host zeroes both before the dispatch. (the probe) push flags bits
+//   16..23 = p + 1 (0: none; c2's dropped lamp, n5_list.h N5DOracleDamage): lamp p's t4 / n5 count EVERY lit px of its
+//   rect, not only its exclusive ones (n5_list.h N5CmpLampCpu probe) - c2 drops every lamp that could light that rect,
+//   so the probe measures the light the damage took.
+//   the probe counts into words of its own after the lamp words (1088 t4, 1089 n5, 1090 l = the rect's lit px where
+//   REF's RGB bits differ from BEFORE's: n5_list.h kCwProbeT4 / kCwProbeN5 / kCwProbeLit; the host zeroes them with
+//   va), and lamp p keeps its own exclusive-px words; one eye's words are 1152 (kN5CmpEyeWords: 1088..1151 the counter
+//   block, 1091.. spare). The R8 compares (n5_l.inc: dm = ALT0 vs ALT, o0 = REF vs ALT0, both against T) bind this
+//   module unchanged on their own result words.
+// Build: bash quest/tools/n5/build_n5_shaders.sh -> quest/n5/shaders/n5_shaders_spv.h. No buffer_reference.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D u_ref;
+layout(set = 0, binding = 1) uniform sampler2D u_alt;
+layout(set = 0, binding = 2) uniform sampler2D u_before;
+layout(set = 0, binding = 3) uniform usampler2D u_ref_stencil;
+layout(set = 0, binding = 4) uniform usampler2D u_before_stencil;
+layout(set = 0, binding = 5, std430) buffer Result { uint v[1152]; } u_result;  // (64 + 4 x 256 + 64)
+layout(set = 0, binding = 6) uniform sampler2D u_depth;  // the D/S twin's depth aspect (push flags bit 1)
+
+layout(push_constant) uniform Push {
+  uint width;
+  uint height;
+  uint flags;  // bit 0: compare the stencil; bit 1: binding 6 holds the eye's depth; bits 8..15: lamps
+              // with a rect (the whole-lamp term; 0 = off)
+  uint sent;   // bit 31: the sentinel px (bits 11..21 y, 0..10 x) is armed
+  ivec4 win;   // window x0, y0, x1, y1 (exclusive)
+} pc;
+
+shared uint s_w[64];
+shared uint s_rect[512];  // lamp k: [2k] lo, [2k + 1] hi
+shared uint s_lamp[512];  // lamp k: [2k] t4, [2k + 1] n5
+shared uint s_x[4];       // the probe's t4 / n5 / l (words 1088..1090)
+
+uint ord16(uint h) { return (h & 0x8000u) != 0u ? 0x8000u - (h & 0x7FFFu) : 0x8000u + (h & 0xFFFFu); }
+bool nonfinite16(uint h) { return (h & 0x7C00u) == 0x7C00u; }
+uint ulp16(uint a, uint b) {
+  if (nonfinite16(a) != nonfinite16(b)) return 0xFFFFFFFFu;
+  if (nonfinite16(a)) return a == b ? 0u : 0xFFFFFFFFu;
+  uint x = ord16(a), y = ord16(b);
+  return x > y ? x - y : y - x;
+}
+uvec4 halfBits(vec4 c) {
+  uint xy = packHalf2x16(c.xy), zw = packHalf2x16(c.zw);
+  return uvec4(xy & 0xFFFFu, xy >> 16, zw & 0xFFFFu, zw >> 16);
+}
+uint maxRgbUlp(uvec4 a, uvec4 b) { return max(max(ulp16(a.x, b.x), ulp16(a.y, b.y)), ulp16(a.z, b.z)); }
+bool rgbEqualBits(uvec4 a, uvec4 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
+uint ulpBin(uint u) {
+  if (u == 0xFFFFFFFFu) return 11u;
+  if (u <= 2u) return u;
+  if (u <= 4u) return 3u;
+  if (u <= 8u) return 4u;
+  if (u <= 16u) return 5u;
+  if (u <= 32u) return 6u;
+  if (u <= 64u) return 7u;
+  if (u <= 256u) return 8u;
+  if (u <= 1024u) return 9u;
+  return 10u;
+}
+void sAdd(uint w, uint v) { if (v != 0u) atomicAdd(s_w[w], v); }
+
+void main() {
+  uint li = gl_LocalInvocationIndex;
+  s_w[li] = (li == 13u || li == 42u || li == 43u || li == 49u || li == 50u || (li >= 53u && li <= 56u) || li >= 60u)
+                ? 0xFFFFFFFFu
+                : 0u;
+  uint nl = min((pc.flags >> 8) & 0xFFu, 255u);
+  uint probe = (pc.flags >> 16) & 0xFFu;  // the probed lamp + 1 (0: none)
+  for (uint j = li; j < 512u; j += 64u) {
+    uint k = j >> 1;
+    s_rect[j] = k < nl ? u_result.v[64u + 4u * k + (j & 1u)] : ((j & 1u) == 0u ? 0xFFFFFFFFu : 0u);
+    s_lamp[j] = 0u;
+  }
+  if (li < 4u) s_x[li] = 0u;
+  memoryBarrierShared();
+  barrier();
+  uvec2 p = gl_GlobalInvocationID.xy;
+  if (p.x < pc.width && p.y < pc.height) {
+    ivec2 c = ivec2(p);
+    uvec4 r = halfBits(texelFetch(u_ref, c, 0));
+    uvec4 a = halfBits(texelFetch(u_alt, c, 0));
+    uvec4 b = halfBits(texelFetch(u_before, c, 0));
+    bool win = c.x >= pc.win.x && c.y >= pc.win.y && c.x < pc.win.z && c.y < pc.win.w;
+    uint u = maxRgbUlp(r, a);
+    bool lit = !rgbEqualBits(r, b) || !rgbEqualBits(a, b);
+    sAdd(0u, 1u);
+    bool sent = (pc.sent & 0x80000000u) != 0u && p.x == (pc.sent & 0x7FFu) && p.y == ((pc.sent >> 11) & 0x7FFu);
+    if (sent) {
+      atomicOr(s_w[57], a.x | 0x10000u);
+      atomicOr(s_w[58], b.x | 0x10000u);
+      atomicOr(s_w[59], r.x | 0x10000u);
+    } else {
+    if (u != 0u) {
+      sAdd(4u, 1u);
+      atomicMin(s_w[13], (p.y << 16) | p.x);
+    }
+    if (u == 0xFFFFFFFFu) sAdd(12u, 1u);
+    if (lit) {
+      sAdd(1u, 1u);
+      sAdd(win ? 2u : 3u, 1u);
+      if (rgbEqualBits(r, a)) sAdd(5u, 1u);
+      sAdd((win ? 16u : 28u) + ulpBin(u), 1u);
+      if (u != 0xFFFFFFFFu) atomicMax(s_w[win ? 10u : 11u], u);
+      uint ur = maxRgbUlp(r, b), ua = maxRgbUlp(a, b);
+      bool miss = ur > 2u && rgbEqualBits(a, b), extra = ua > 2u && rgbEqualBits(r, b);
+      // va: the title's / N5's light above the tolerance (lamp 255's counters, s_lamp 510 / 511)
+      if (ur > 4u) atomicAdd(s_lamp[510u], 1u);
+      if (ua > 4u) atomicAdd(s_lamp[511u], 1u);
+      if (miss) sAdd(win ? 14u : 6u, 1u);
+      if (extra) sAdd(win ? 15u : 7u, 1u);
+      if (miss && win) sAdd(6u, 1u);
+      if (extra && win) sAdd(7u, 1u);
+      if (miss && p.x < 2048u && p.y < 2048u) {
+        // the first missed px and the scene depth there (n5_list.h N5CmpCovKeyCpu / N5DecodeCovFirst)
+        uint db = (pc.flags & 2u) != 0u ? floatBitsToUint(texelFetch(u_depth, c, 0).r) : 0xFFFFFFFFu;
+        uint mkey = (p.y << 21) | (p.x << 10);
+        atomicMin(s_w[53], mkey | (db & 0xFFu));
+        atomicMin(s_w[54], mkey | ((db >> 8) & 0xFFu));
+        atomicMin(s_w[55], mkey | ((db >> 16) & 0xFFu));
+        atomicMin(s_w[56], mkey | (db >> 24));
+      }
+      if (extra && win && p.x < 2048u && p.y < 2048u) {
+        // the first extra px in the window and the scene depth there (n5_list.h kCwExtKey0)
+        uint db = (pc.flags & 2u) != 0u ? floatBitsToUint(texelFetch(u_depth, c, 0).r) : 0xFFFFFFFFu;
+        uint ekey = (p.y << 21) | (p.x << 10);
+        atomicMin(s_w[60], ekey | (db & 0xFFu));
+        atomicMin(s_w[61], ekey | ((db >> 8) & 0xFFu));
+        atomicMin(s_w[62], ekey | ((db >> 16) & 0xFFu));
+        atomicMin(s_w[63], ekey | (db >> 24));
+      }
+      if (win && ur != 0xFFFFFFFFu && ua != 0xFFFFFFFFu) {
+        if (ur > ua + 16u) sAdd(40u, 1u);
+        if (ua > ur + 16u) sAdd(41u, 1u);
+      }
+      if (nl != 0u) {
+        // the whole-lamp term: a px held by exactly one lamp's rect is that lamp's alone (n5_list.h N5CmpLampCpu)
+        uint hit = 0xFFFFFFFFu;
+        bool multi = false;
+        for (uint k = 0u; k < nl; ++k) {
+          uint lo = s_rect[2u * k], hi = s_rect[2u * k + 1u];
+          if (p.x >= (lo & 0xFFFFu) && p.x <= (hi & 0xFFFFu) && p.y >= (lo >> 16) && p.y <= (hi >> 16)) {
+            if (hit != 0xFFFFFFFFu) {
+              multi = true;
+              break;
+            }
+            hit = k;
+          }
+        }
+        // the probed lamp's rect: every lit px of it (exclusive or not) - into the probe's own words (s_x: t4, n5,
+        // l); every lamp, the probed one too, counts its exclusive px in its own words
+        if (probe != 0u && probe <= nl) {
+          uint plo = s_rect[2u * (probe - 1u)], phi = s_rect[2u * probe - 1u];
+          if (p.x >= (plo & 0xFFFFu) && p.x <= (phi & 0xFFFFu) && p.y >= (plo >> 16) && p.y <= (phi >> 16)) {
+            if (ur > 4u) atomicAdd(s_x[0], 1u);
+            if (!rgbEqualBits(a, b)) atomicAdd(s_x[1], 1u);
+            if (!rgbEqualBits(r, b)) atomicAdd(s_x[2], 1u);
+          }
+        }
+        if (hit != 0xFFFFFFFFu && !multi) {
+          if (ur > 4u) atomicAdd(s_lamp[2u * hit], 1u);
+          if (!rgbEqualBits(a, b)) atomicAdd(s_lamp[2u * hit + 1u], 1u);
+        }
+      }
+    }
+    }  // (the RGB terms leave the sentinel px out; alpha and the stencil keep it - V writes RGB only)
+    if (ulp16(r.w, a.w) != 0u) sAdd(8u, 1u);
+    if ((pc.flags & 1u) != 0u) {
+      uint sr = texelFetch(u_ref_stencil, c, 0).r & 0xFFu;
+      uint sb = texelFetch(u_before_stencil, c, 0).r & 0xFFu;
+      if (sr != sb) {
+        sAdd(9u, 1u);
+        if (win) sAdd(48u, 1u);
+        sAdd(sb == 0xFFu ? 44u : (sr == 0xFFu ? 45u : 46u), 1u);
+        atomicOr(s_w[47], sr ^ sb);
+        if (p.x < 2048u && p.y < 2048u) {
+          uint key = (p.y << 21) | (p.x << 10);
+          atomicMin(s_w[42], key | sr);
+          atomicMin(s_w[43], key | sb);
+        }
+        atomicMin(s_w[49], p.x);
+        atomicMin(s_w[50], p.y);
+        atomicMax(s_w[51], p.x);
+        atomicMax(s_w[52], p.y);
+      }
+    }
+  }
+  memoryBarrierShared();
+  barrier();
+  uint v = s_w[li];
+  if (li == 10u || li == 11u || li == 51u || li == 52u) {
+    if (v != 0u) atomicMax(u_result.v[li], v);
+  } else if (li == 13u || li == 42u || li == 43u || li == 49u || li == 50u || (li >= 53u && li <= 56u) || li >= 60u) {
+    if (v != 0xFFFFFFFFu) atomicMin(u_result.v[li], v);
+  } else if (li == 47u) {
+    if (v != 0u) atomicOr(u_result.v[li], v);
+  } else if (v != 0u) {
+    atomicAdd(u_result.v[li], v);
+  }
+  // the lamp counters (the rect words stay the host's)
+  for (uint j = li; j < 2u * nl; j += 64u) {
+    uint c = s_lamp[j];
+    if (c != 0u) atomicAdd(u_result.v[64u + 4u * (j >> 1) + 2u + (j & 1u)], c);
+  }
+  // va: lamp 255's counter words (1086 / 1087), never a rect's
+  if (li >= 62u) {
+    uint c = s_lamp[448u + li];
+    if (c != 0u) atomicAdd(u_result.v[1024u + li], c);
+  }
+  // the probe's words (1088..1090)
+  if (li < 3u) {
+    uint c = s_x[li];
+    if (c != 0u) atomicAdd(u_result.v[1088u + li], c);
+  }
+}

@@ -1,0 +1,161 @@
+// R7 v2 D3, pass A: a workgroup of 64 per chunk (64 consecutive triangles of one entry), one
+// thread per
+// triangle: 3 indices, 3 positions (missing components 0, 0, 0, 1), the vertex interval per eye
+// from the T output, R1-R6 per eye (nd_gcull_rules.h NdGcCullTriangle). An eye keeps everything
+// when it is not enabled in the entry's flags, when T found no path for it (status 0, or any word
+// outside 1..4: the host's ~0 sentinel T never overwrote), or with kFlagKeepAll. A vertex outside
+// [0, vtx_limit) or with a non-finite coordinate keeps the triangle. Output: the chunk's keep
+// masks and counts (NdGcChunk.off = count until S). Shared-memory ORs instead of subgroup ballots:
+// any subgroup size. Optional debug word per triangle (pc.dbg != 0).
+// (A took 32 ms of GPU per frame once T had written transforms): the chunk's entry (found once, by
+// thread 0), its 32 entry words, both status words and both eyes' NdGcXform are read ONCE per
+// workgroup into shared memory (as bits) instead of by every thread (a binary search of ~10
+// dependent loads and 3 x 40 transform loads per eye per thread, all in the host-visible work
+// buffer); the three positions are separate arrays loaded under constant indices (no dynamically
+// indexed private array). Same arithmetic, same bits.
+// Built by quest/tools/nd/build_gc_shaders.sh into nd_gc_tri_comp_spv.h.
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "nd_gc_common.glsl"
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+shared uint s_keep[4];  // eye L lo, L hi, R lo, R hi
+shared uint s_e;        // the chunk's entry
+shared uint s_ew[32];   // its NdGcEntry words
+shared uint s_st[2];    // its status words (L, R)
+shared uint s_xf[80];   // its NdGcXform per eye (bits): eye * 40 + (c: 5 j + k, w: 20 + 5 j + k)
+const uint kTapeMaxPaths = 4u;  // nd_gcull_types.h kNdGcTapeMaxPaths (pass T writes 0..4)
+
+uint NdEw(uint off) { return s_ew[off >> 2]; }
+
+NdView NdEntryView(uint eye, uint flags) {
+  NdView v;
+  v.hx = uintBitsToFloat(NdEw(kEView));
+  v.ox = uintBitsToFloat(NdEw(kEView + 4u));
+  v.hy = uintBitsToFloat(NdEw(kEView + 8u));
+  v.oy = uintBitsToFloat(NdEw(kEView + 12u));
+  const uint rx = NdEw(kERect + 8u * eye), ry = NdEw(kERect + 8u * eye + 4u);
+  v.x0 = rx & 0xFFFFu;
+  v.x1 = rx >> 16;
+  v.y0 = ry & 0xFFFFu;
+  v.y1 = ry >> 16;
+  v.z_mode = (flags >> 3) & 3u;
+  v.cull = (flags >> 5) & 3u;
+  v.front_ccw = (flags & kFlagFrontCcw) != 0u;
+  v.single_sample = (flags & kFlagSingleSample) != 0u;
+  return v;
+}
+
+// nd_gc_common.glsl NdGcVertex, the transform read from s_xf (same operations).
+NdVtx NdGcVertexShared(uint eye, float p[4]) {
+  NdVtx o;
+  o.ok = NdFinite(p[0]) && NdFinite(p[1]) && NdFinite(p[2]) && NdFinite(p[3]) && !NdDenormal(p[0]) &&
+         !NdDenormal(p[1]) && !NdDenormal(p[2]) && !NdDenormal(p[3]);
+  for (int j = 0; j < 4; ++j) {
+    o.v[j] = 0.0;
+    o.e[j] = 0.0;
+  }
+  if (!o.ok) return o;
+  const float pm = NdMax(NdMax(NdAbs(p[0]), NdAbs(p[1])), NdMax(NdAbs(p[2]), NdAbs(p[3])));
+  for (int j = 0; j < 4; ++j) {
+    const uint cb = eye * 40u + uint(j) * 5u, wb = eye * 40u + 20u + uint(j) * 5u;
+    const float c0 = uintBitsToFloat(s_xf[cb]), c1 = uintBitsToFloat(s_xf[cb + 1u]),
+                c2 = uintBitsToFloat(s_xf[cb + 2u]), c3 = uintBitsToFloat(s_xf[cb + 3u]),
+                c4 = uintBitsToFloat(s_xf[cb + 4u]);
+    const float w0 = uintBitsToFloat(s_xf[wb]), w1 = uintBitsToFloat(s_xf[wb + 1u]),
+                w2 = uintBitsToFloat(s_xf[wb + 2u]), w3 = uintBitsToFloat(s_xf[wb + 3u]),
+                w4 = uintBitsToFloat(s_xf[wb + 4u]);
+    const float v = ((c0 * p[0] + c1 * p[1]) + (c2 * p[2] + c3 * p[3])) + c4;
+    const float ws = (w0 + w1) + (w2 + w3);
+    const float e = ((ws * pm + w4) + kTiny) * kUp;
+    o.v[j] = v;
+    o.e[j] = e;
+    o.ok = o.ok && NdOk(v) && NdOk(e);
+  }
+  return o;
+}
+
+// Vertex k of triangle t (missing components 0, 0, 0, 1); false: index outside [0, vtx_limit) or
+// no component count 1..4 (the triangle is kept).
+bool NdPosition(uvec2 ib, bool index32, uint t, uint k, int base_vertex, uint vtx_limit, uint comps, uvec2 vb,
+                uint stride, out float p[4]) {
+  p[0] = 0.0;
+  p[1] = 0.0;
+  p[2] = 0.0;
+  p[3] = 1.0;
+  const int vi = int(NdIndex(ib, index32, t, k)) + base_vertex;
+  if (vi < 0 || uint(vi) >= vtx_limit || comps < 1u || comps > 4u) return false;
+  const uint at = uint(vi) * stride;
+  p[0] = NdLdF(vb, at);
+  if (comps > 1u) p[1] = NdLdF(vb, at + 4u);
+  if (comps > 2u) p[2] = NdLdF(vb, at + 8u);
+  if (comps > 3u) p[3] = NdLdF(vb, at + 12u);
+  return true;
+}
+
+void main() {
+  const uint c = gl_WorkGroupID.x;
+  const uint lid = gl_LocalInvocationID.x;
+  if (c >= pc.chunk_count) return;  // uniform over the workgroup
+  if (lid < 4u) s_keep[lid] = 0u;
+  if (lid == 0u) s_e = NdEntryOfChunk(c);
+  barrier();
+  const uint e = s_e;
+  if (lid < 32u) s_ew[lid] = NdEntryWord(e, 4u * lid);
+  if (lid < 2u) s_st[lid] = NdLd(pc.status, 4u * (2u * e + lid));
+  // Both eyes' transforms (80 words; read whatever T left there: only an eye with a status 1..4
+  // uses them, as before).
+  for (uint i = lid; i < 80u; i += 64u)
+    s_xf[i] = NdLd(pc.xforms, (2u * e + i / 40u) * kXformBytes + 4u * (i % 40u));
+  barrier();
+  const uint tris = NdEw(kETris), flags = NdEw(kEFlags);
+  const uint t = (c - NdEw(kEChunkBase)) * 64u + lid;
+  uint reason0 = 0u, reason1 = 0u;  // Scalars (no private array indexed by the eye loop)
+  bool known = false;
+  if (t < tris) {
+    const bool index32 = (flags & kFlagIndex32) != 0u;
+    const uvec2 ib = uvec2(NdEw(kEIb), NdEw(kEIb + 4u));
+    const uvec2 vb = uvec2(NdEw(kEVb), NdEw(kEVb + 4u));
+    const int base_vertex = int(NdEw(kEBaseVertex));
+    const uint vtx_limit = NdEw(kEVtxLimit), stride = NdEw(kEStride);
+    const uint comps = (flags >> 9) & 7u;
+    // only a status T can write (path 1..4) culls. The host writes ~0 into every entry's
+    // status before the submit (t_nowrite sentinel); a word T left there (or any other stale
+    // value) means "no transform": the eye keeps every triangle (fail-open, never a cull with
+    // an unwritten NdGcXform).
+    const bool cull0 = (flags & kFlagEyeL) != 0u && (flags & kFlagKeepAll) == 0u && s_st[0] - 1u < kTapeMaxPaths;
+    const bool cull1 = (flags & kFlagEyeR) != 0u && (flags & kFlagKeepAll) == 0u && s_st[1] - 1u < kTapeMaxPaths;
+    if (cull0 || cull1) {
+      // Three separate positions, components loaded under constant indices (the p[k][q]
+      // with q < comps was a dynamically indexed private array).
+      float p0[4], p1[4], p2[4];
+      const bool ok0 = NdPosition(ib, index32, t, 0u, base_vertex, vtx_limit, comps, vb, stride, p0);
+      const bool ok1 = NdPosition(ib, index32, t, 1u, base_vertex, vtx_limit, comps, vb, stride, p1);
+      const bool ok2 = NdPosition(ib, index32, t, 2u, base_vertex, vtx_limit, comps, vb, stride, p2);
+      const bool vok = ok0 && ok1 && ok2;
+      known = vok;
+      if (vok) {
+        for (uint eye = 0u; eye < 2u; ++eye) {
+          if (!(eye == 0u ? cull0 : cull1)) continue;
+          const NdVtx v0 = NdGcVertexShared(eye, p0), v1 = NdGcVertexShared(eye, p1),
+                      v2 = NdGcVertexShared(eye, p2);
+          const uint r = NdGcCullTriangle(NdEntryView(eye, flags), v0, v1, v2);
+          if (eye == 0u) reason0 = r;
+          else reason1 = r;
+        }
+      }
+    }
+    if (reason0 == 0u) atomicOr(s_keep[lid >> 5], 1u << (lid & 31u));
+    if (reason1 == 0u) atomicOr(s_keep[2u + (lid >> 5)], 1u << (lid & 31u));
+    if (!NdNull(pc.dbg))
+      NdSt(pc.dbg, 4u * (c * 64u + lid), reason0 | reason1 << 8 | (known ? 0x10000u : 0u));
+  }
+  barrier();
+  if (lid == 0u) {
+    const uint base = c * kChunkBytes;
+    for (uint k = 0u; k < 4u; ++k) NdSt(pc.chunks, base + 4u * k, s_keep[k]);
+    NdSt(pc.chunks, base + 16u, bitCount(s_keep[0]) + bitCount(s_keep[1]));
+    NdSt(pc.chunks, base + 20u, bitCount(s_keep[2]) + bitCount(s_keep[3]));
+  }
+}

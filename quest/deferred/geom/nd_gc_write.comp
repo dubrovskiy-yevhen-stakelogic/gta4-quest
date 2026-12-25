@@ -1,0 +1,91 @@
+// R7 v2 D3, pass W: a workgroup of 64 per chunk, one thread per triangle: a kept triangle of rank r
+// (chunk offset + kept triangles before it in the chunk; title order kept) copies its three
+// indices, unchanged and of the same type, into the eye's region (left: out_base, right: out_base +
+// NdRightRegion). 32-bit: three words. 16-bit, whole words only (no 16-bit storage): the region
+// starts on a word; a triangle of even rank writes (i0, i1) and (i2, i0 of rank r + 1, or 0 past
+// the last), one of odd rank writes (i1, i2); rank r + 1 is the next kept bit of the chunk or the
+// lowest kept bit of the next chunk with kept triangles (binary search on the S offsets). The kept
+// total of the eye comes from NdGcArgs (S). Built by quest/tools/nd/build_gc_shaders.sh into
+// nd_gc_write_comp_spv.h.
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "nd_gc_common.glsl"
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+uint NdChunkWord(uint c, uint off) { return NdLd(pc.chunks, c * kChunkBytes + off); }
+
+// Lowest set bit of a 64-bit mask (lo, hi); 64 when empty.
+uint NdLsb64(uint lo, uint hi) {
+  if (lo != 0u) return uint(findLSB(lo));
+  if (hi != 0u) return 32u + uint(findLSB(hi));
+  return 64u;
+}
+
+void main() {
+  const uint c = gl_WorkGroupID.x;
+  const uint lid = gl_LocalInvocationID.x;
+  if (c >= pc.chunk_count) return;
+  const uint e = NdEntryOfChunk(c);
+  const uint tris = NdEntryWord(e, kETris), flags = NdEntryWord(e, kEFlags);
+  const uint cbase = NdEntryWord(e, kEChunkBase);
+  const uint nchunks = (tris + 63u) / 64u;
+  const uint t = (c - cbase) * 64u + lid;
+  if (t >= tris) return;
+  const bool index32 = (flags & kFlagIndex32) != 0u;
+  const uvec2 ib = uvec2(NdEntryWord(e, kEIb), NdEntryWord(e, kEIb + 4u));
+  const uint out_base = NdEntryWord(e, kEOutBase);
+  const uint args = NdEntryWord(e, kEArgs) * kArgsBytes;
+  for (uint eye = 0u; eye < 2u; ++eye) {
+    const uint lo = NdChunkWord(c, 8u * eye), hi = NdChunkWord(c, 8u * eye + 4u);
+    const bool kept = lid < 32u ? ((lo >> lid) & 1u) != 0u : ((hi >> (lid - 32u)) & 1u) != 0u;
+    if (!kept) continue;
+    const uint below = lid < 32u ? bitCount(lo & ((1u << lid) - 1u))
+                                 : bitCount(lo) + bitCount(hi & ((1u << (lid - 32u)) - 1u));
+    const uint r = NdChunkWord(c, 16u + 4u * eye) + below;
+    const uint region = out_base + (eye == 1u ? NdRightRegion(tris, index32) : 0u);
+    const uint i0 = NdIndex(ib, index32, t, 0u), i1 = NdIndex(ib, index32, t, 1u), i2 = NdIndex(ib, index32, t, 2u);
+    if (index32) {
+      const uint at = 4u * (region + 3u * r);
+      NdSt(pc.arena, at, i0);
+      NdSt(pc.arena, at + 4u, i1);
+      NdSt(pc.arena, at + 8u, i2);
+      continue;
+    }
+    const uint h0 = region + 3u * r;
+    if ((r & 1u) != 0u) {
+      NdSt(pc.arena, 2u * (h0 + 1u), i1 | i2 << 16);
+      continue;
+    }
+    // Even rank: i0 of rank r + 1.
+    const uint total = NdLd(pc.args, args + 20u * eye) / 3u;
+    uint next = 0u;
+    if (r + 1u < total) {
+      // Next kept bit of this chunk above lid.
+      uint mlo = 0u, mhi = 0u;
+      if (lid < 31u) {
+        mlo = lo & ~((2u << lid) - 1u);
+        mhi = hi;
+      } else if (lid == 31u) {
+        mhi = hi;
+      } else if (lid < 63u) {
+        mhi = hi & ~((2u << (lid - 32u)) - 1u);
+      }
+      uint nt = NdLsb64(mlo, mhi);
+      uint nc = c;
+      if (nt == 64u) {
+        // The last chunk of the entry whose offset <= r + 1 holds rank r + 1 (its first kept).
+        uint a = c + 1u, b = cbase + nchunks - 1u;
+        while (a < b) {
+          const uint mid = (a + b + 1u) >> 1;
+          if (NdChunkWord(mid, 16u + 4u * eye) <= r + 1u) a = mid; else b = mid - 1u;
+        }
+        nc = a;
+        nt = NdLsb64(NdChunkWord(nc, 8u * eye), NdChunkWord(nc, 8u * eye + 4u));
+      }
+      if (nt < 64u) next = NdIndex(ib, index32, (nc - cbase) * 64u + nt, 0u);
+    }
+    NdSt(pc.arena, 2u * h0, i0 | i1 << 16);
+    NdSt(pc.arena, 2u * h0 + 4u, i2 | next << 16);
+  }
+}

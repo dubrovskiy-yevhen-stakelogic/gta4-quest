@@ -1,0 +1,668 @@
+#version 460
+// O-V validator: replays the sun and the local lights of one eye light block, in title
+// order, over the left-eye window of the HDR target, from the real G-buffer images and the
+// exact constant memory each draw read (device addresses), and compares six fp16
+// blend-rounding models against the real HDR copy.
+//
+// One invocation per HDR pixel of rect; workgroup 8x8; statistics aggregated in shared
+// memory, then one global atomic per non-zero counter per workgroup.
+//
+// Build: quest/tools/nd/build_nd_shaders.sh (NDK r29 glslc, Vulkan 1.2, no -O) ->
+// quest/deferred/shaders/nd_ov_comp_spv.h. The second variant (-DND_PRECISE=precise) puts
+// NoContraction on every pixel-shader temporary (amendment C2).
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#extension GL_EXT_spirv_intrinsics : require
+#extension GL_EXT_control_flow_attributes : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D ndImages[64];
+
+layout(push_constant, std430) uniform NdOvPushBlock {
+  uvec2 lights;          //  0
+  uvec2 base;            //  8
+  uvec2 real_;           // 16
+  uvec2 stencil;         // 24
+  uvec2 stats;           // 32
+  uvec2 native_out;      // 40
+  uvec2 aux_out;         // 48
+  uint first_light;      // 56
+  uint light_count;      // 60
+  ivec4 rect;            // 64
+  uint mode;             // 80
+  uint flags;            // 84
+  uint primary_model;    // 88
+  uint sample_no;        // 92
+} P;
+
+#include "nd_gpu_types.glsl"
+
+// R1 follow-ups. Push flag bits of this shader only (host twins in nd_ov_host.h; nd_gpu_types.*
+// keep bits 0-5 and 8-15):
+//  * kNdOvBracketRay (bit 6): the bracket evaluations (C1, k = bits 8-11) also move the
+//    analytic ray (ndRayAt: the sun's v1.xyz, the locals' ray) k fp32 ULP, all components;
+//  * kNdOvBracketNoP (bit 7): they do not move the world position P (ndBr3), so with bit 6
+//    the bracket is the ray alone;
+//  * bits 16-19 = e (0 off): env-edge test of the stage-6 reflection lookups (ndTexLod(6u, ..))
+//    with a margin of 2^-e texels of the sampled mip level.
+#define kNdOvBracketRay 64u
+#define kNdOvBracketNoP 128u
+#define kNdOvEnvMarginShift 16u
+// NdOvStats::reserved2[0..2] (nd_ov_host.h NdOvEnv*): 0 env-edge px, 1 env-edge px that are
+// not shadow edges with ULP > 2, 2 max ULP of the px that are neither shadow nor env edges.
+#define ND_ST_ENV (ND_ST_SHADOW + 8u)
+
+// ---------------------------------------------------------------------------------------
+// Hooks for nd_light.glsl: the current light (copied from the light array) and the bracket.
+NdGpuLight g_L;
+int g_br = 0;
+
+vec4 ndPsC(uint r) { return NdVec4Buf(g_L.ps_bank).v[r]; }
+vec4 ndVsC(uint r) { return NdVec4Buf(g_L.vs_bank).v[r]; }
+uint ndSharedU(uint byte_offset) { return NdUintBufRO(g_L.shared_cb).u[byte_offset >> 2]; }
+float ndLodBias(uint stage) { return uintBitsToFloat(ndSharedU(kNdSharedLodBias + 4u * stage)); }
+uint ndTexIndex(uint stage) { return (g_L.tex[stage >> 2] >> ((stage & 3u) * 8u)) & 0xFFu; }
+
+// texture(s, uv, bias) of the stock shader == textureLod(s, uv, lambda + bias) with the
+// host-computed lambda (lod[s]; 0 for the eye-size G-buffer at fragScale 1), through the
+// title's own VkSampler (D4, C4).
+vec4 ndTex(uint stage, vec2 uv) {
+  uint i = ndTexIndex(stage);
+  if (i >= ND_OV_IMAGE_COUNT) return vec4(0.0);
+  return textureLod(ndImages[i], uv, g_L.lod[stage] + ndLodBias(stage));
+}
+// R1 follow-up D19 (2): env-edge hook. 3-26 ULP off the shadow edges, clustered on glossy
+// paint (x19 / x28 per px, growing with gloss), in ps0 / ps1 / ps2 alike. Hypothesis: the
+// analytic ray of the validator against the title's interpolated varyings moves the
+// reflection uv by ~1e-4 texel, and the bilinear weights of the stage-6 map (quantized to a
+// fraction of a texel) jump where the uv crosses a quantization step: in a high-contrast
+// reflection the fetched value then changes by many fp16 ULP. The main evaluation (g_br ==
+// 0) marks a pixel "env edge" when a lookup moved by 2^-e texels (of the sampled mip level)
+// along +-x or +-y changes any RGB channel by more than 2^-11 relative (half an fp16 ULP).
+bool g_ndEnvSeen = false, g_ndEnvEdge = false;
+void ndEnvNote(uint i, vec2 uv, float lod, vec3 t) {
+  if (g_br != 0) return;
+  g_ndEnvSeen = true;
+  uint e = (P.flags >> kNdOvEnvMarginShift) & 0xFu;
+  if (e == 0u) return;
+  int top = max(textureQueryLevels(ndImages[i]) - 1, 0);
+  int level = clamp(int(floor(max(lod, 0.0))), 0, top);
+  vec2 d = vec2(exp2(-float(e))) / vec2(textureSize(ndImages[i], level));
+  vec3 tol = max(abs(t), vec3(6.103515625e-05)) * 4.8828125e-04;  // 2^-11 relative, fp16 min normal
+  bool edge = false;
+  edge = edge || any(greaterThan(abs(textureLod(ndImages[i], uv + vec2(d.x, 0.0), lod).rgb - t), tol));
+  edge = edge || any(greaterThan(abs(textureLod(ndImages[i], uv - vec2(d.x, 0.0), lod).rgb - t), tol));
+  edge = edge || any(greaterThan(abs(textureLod(ndImages[i], uv + vec2(0.0, d.y), lod).rgb - t), tol));
+  edge = edge || any(greaterThan(abs(textureLod(ndImages[i], uv - vec2(0.0, d.y), lod).rgb - t), tol));
+  g_ndEnvEdge = g_ndEnvEdge || edge;
+}
+vec4 ndTexLod(uint stage, vec2 uv, float lod) {
+  uint i = ndTexIndex(stage);
+  if (i >= ND_OV_IMAGE_COUNT) return vec4(0.0);
+  vec4 t = textureLod(ndImages[i], uv, lod);
+  if (stage == 6u) ndEnvNote(i, uv, lod, t.rgb);
+  return t;
+}
+
+// k fp32 ULP towards +inf (k > 0) or -inf (k < 0); zero / inf / NaN unchanged.
+float ndStepUlp(float x, int k) {
+  if (k == 0 || x == 0.0 || !ndIsFinite32(x)) return x;
+  uint b = floatBitsToUint(x);
+  uint n = uint(abs(k));
+  if ((x > 0.0) == (k > 0)) b += n; else b -= n;
+  return uintBitsToFloat(b);
+}
+vec3 ndStep3(vec3 p, int k) {
+  return vec3(ndStepUlp(p.x, k), ndStepUlp(p.y, k), ndStepUlp(p.z, k));
+}
+// The world-position bracket (C1; nd_light.glsl calls it on P). kNdOvBracketNoP: P stays.
+vec3 ndBr3(vec3 p) {
+  if (g_br == 0 || (P.flags & kNdOvBracketNoP) != 0u) return p;
+  return ndStep3(p, g_br);
+}
+// R1 follow-up D19 (1): the ray bracket (kNdOvBracketRay) around ndRayAt.
+vec3 ndBrRay(vec3 r) {
+  if (g_br == 0 || (P.flags & kNdOvBracketRay) == 0u) return r;
+  return ndStep3(r, g_br);
+}
+
+// R1 fix D18: the stage-15 PCF hooks of ps0 / ps1 (nd_light.glsl). Each tap is the same
+// fetch as ndTex(15u, uv); ndShadowNote (main evaluation only, g_br == 0) records the four
+// compare results and whether the PCF is a shadow edge: a tap moved by the margin (push
+// flags bits 12-15 = e: 2^-e shadow-map texels; 0 off) along +-x or +-y, or a tap value
+// within 16 fp32 ULP of the reference, could flip that tap's compare. 36 px of 52-1330 ULP
+// in P0 n=38, real / native 0.50-2.47, the bracket (P +-1 ULP) caught 6 of 834. The tap
+// positions depend on uv (the noise angle: ~1e4 x uv, so 1 ULP of the interpolated uv or of
+// a contracted product moves the angle by ~1e-3 rad and a tap by ~2e-6 uv) and on sin / cos
+// (Vulkan: absolute error 2^-11). Both are below 1/32 texel for maps <= 8k.
+#define ND_SHADOW_HOOKS 1
+vec2 g_ndShUv[4];
+float g_ndShVal[4];
+bool g_ndShSeen = false, g_ndShEdge = false;
+uint g_ndShBits = 0u;
+vec4 ndShadowTap(uint k, vec2 uv) {
+  vec4 t = ndTex(15u, uv);
+  g_ndShUv[k & 3u] = uv;
+  g_ndShVal[k & 3u] = t.x;
+  return t;
+}
+void ndShadowNote(vec4 cmp, float ref) {
+  if (g_br != 0) return;
+  g_ndShSeen = true;
+  g_ndShEdge = false;
+  g_ndShBits = (cmp.x != 0.0 ? 1u : 0u) | (cmp.y != 0.0 ? 2u : 0u) | (cmp.z != 0.0 ? 4u : 0u) |
+               (cmp.w != 0.0 ? 8u : 0u);
+  uint e = (P.flags >> kNdOvShadowMarginShift) & 0xFu;
+  uint i = ndTexIndex(15u);
+  if (e == 0u || i >= ND_OV_IMAGE_COUNT) return;
+  vec2 d = vec2(exp2(-float(e))) / vec2(textureSize(ndImages[i], 0));
+  float lod = g_L.lod[15] + ndLodBias(15u);
+  float tol = abs(ref) * 1.9073486328125e-06;  // 16 * 2^-23 relative (~16 ULP)
+  bool edge = false;
+  [[unroll]] for (uint k = 0u; k < 4u; ++k) {
+    bool c = cmp[k] != 0.0;
+    if (abs(g_ndShVal[k] - ref) <= tol) edge = true;
+    vec2 uv = g_ndShUv[k];
+    edge = edge || ((textureLod(ndImages[i], uv + vec2(d.x, 0.0), lod).x >= ref) != c);
+    edge = edge || ((textureLod(ndImages[i], uv - vec2(d.x, 0.0), lod).x >= ref) != c);
+    edge = edge || ((textureLod(ndImages[i], uv + vec2(0.0, d.y), lod).x >= ref) != c);
+    edge = edge || ((textureLod(ndImages[i], uv - vec2(0.0, d.y), lod).x >= ref) != c);
+  }
+  g_ndShEdge = edge;
+}
+
+#include "nd_light.glsl"
+
+// ---------------------------------------------------------------------------------------
+// Per-light evaluation at one image pixel.
+vec3 ndRayAt(ivec2 gid) {
+  vec2 pc = vec2(gid) + vec2(0.5);
+  float nx = pc.x * g_L.ndc_map.x + g_L.ndc_map.z;
+  float ny = pc.y * g_L.ndc_map.y + g_L.ndc_map.w;
+  return (g_L.ray0.xyz + vec3(nx) * g_L.ray_x.xyz) + vec3(ny) * g_L.ray_y.xyz;
+}
+
+// Returns false when the light writes nothing (alpha test failed, or unknown family).
+bool ndEval(ivec2 gid, int br, bool early, bool need_alpha, out vec4 o) {
+  g_br = br;
+  if (br == 0) {  // D18: what this (main) evaluation's PCF notes; D19: its env lookups
+    g_ndShSeen = false;
+    g_ndShEdge = false;
+    g_ndShBits = 0u;
+    g_ndEnvSeen = false;
+    g_ndEnvEdge = false;
+  }
+  o = vec4(0.0);
+  NdFrag F;
+  F.fcm = vec2(gid);          // gl_FragCoord.xy - 0.5 (exact)
+  F.ff = 1.0;
+  F.eye = vec4(0.0);          // left eye: no camera shift
+  bool alpha_test = (g_L.flags & kNdGpuAlphaTest) != 0u;
+  bool na = need_alpha || alpha_test;
+  vec4 c;
+  uint fam = g_L.family;
+  if (ndFamIsGlobal(fam)) {
+    // vs0 varyings (nd_raymap.h NdSunMapsVs0): v0.xy = uv, v1 = (ray, 1).
+    vec2 pc = vec2(gid) + vec2(0.5);
+    vec2 uv = pc * g_L.uv_map.xy + g_L.uv_map.zw;
+    vec4 v0 = vec4(uv, 0.0, 0.0), v1 = vec4(ndBrRay(ndRayAt(gid)), g_L.ray0.w);
+    if (fam == kNdFamPs0) c = ndPs0(v0, v1, F.eye);
+    else if (fam == kNdFamPs1) c = ndPs1(v0, v1, F.eye);
+    else if (fam == kNdFamPs2) c = ndPs2(v0, v1, F.eye);
+    else c = ndPs3(v0, v1, F.eye);
+  } else {
+    NdLocalVaryings V = ndLocalVaryings(g_L.vs_base, ndBrRay(ndRayAt(gid)));
+    if (fam == kNdFamPs6) c = ndPs6(F, V, early, na);
+    else if (fam == kNdFamPs5) c = ndPs5(F, V, early, na);
+    else if (fam == kNdFamPs4) c = ndPs4(F, V, early, na);
+    else if (fam == kNdFamPs9) c = ndPs9(F, V, early, na);
+    else if (fam == kNdFamPs14) c = ndPs14(F, V, early, na);
+    else return false;
+  }
+  if (alpha_test && !ndAlphaTest(c.w, (g_L.stencil >> 24) & 7u)) return false;
+  o = ndColorOutput(c);
+  return true;
+}
+
+// ---------------------------------------------------------------------------------------
+// Workgroup aggregation: a shared mirror of NdOvStats (echo / selftest words unused).
+shared uint s_st[ND_ST_WORDS];
+shared uint s_maxat[6];
+
+bool ndIsMaxWord(uint w) {
+  if (w >= ND_ST_MAX_ULP_RGB && w < ND_ST_HIST_RGB) return true;
+  if (w >= ND_ST_FAM && w < ND_ST_FAM_SIGNED) return ((w - ND_ST_FAM) & 3u) == 3u;
+  if (w >= ND_ST_LIGHT && w < ND_ST_ECHO) return ((w - ND_ST_LIGHT) & 3u) == 3u;
+  if (w >= ND_ST_FAM_SOLE && w < ND_ST_FAM_SOLE_SIGNED) return ((w - ND_ST_FAM_SOLE) & 3u) == 3u;
+  return w == ND_ST_BRACKET + 3u || w == ND_ST_SHADOW + 5u || w == ND_ST_ENV + 2u;
+}
+// Never flushed: max_at (stored with its max), echo (stores), the selftest words and the
+// D1 canary / reserved words (host and fill only). D18: shadow[8] is flushed; D19: env[3].
+bool ndIsSkippedWord(uint w) {
+  return (w >= ND_ST_MAX_AT && w < ND_ST_FAM) || (w >= ND_ST_ECHO && w < ND_ST_CLS) ||
+         (w >= ND_ST_SELFTEST && w < ND_ST_BRACKET) || (w >= ND_ST_CANARY && w < ND_ST_SHADOW) ||
+         w >= ND_ST_ENV + 3u;
+}
+void sAdd(uint w, uint v) { if (v != 0u) atomicAdd(s_st[w], v); }
+void sMax(uint w, uint v) { if (v != 0u) atomicMax(s_st[w], v); }
+
+uint ndGlossBucket(float g) {
+  if (!(g < 256.0)) return 3u;
+  if (g < 8.0) return 0u;
+  if (g < 64.0) return 1u;
+  return 2u;
+}
+
+uint ndMaxRgbUlp(uvec4 a, uvec4 b) {
+  uint u = 0u;
+  [[unroll]] for (uint c = 0u; c < 3u; ++c) {
+    uint x = ndUlp16(a[c], b[c]);
+    if (ndClassMismatch16(a[c], b[c])) x = 0xFFFFFFFFu;
+    u = max(u, x);
+  }
+  return u;
+}
+uint ndMaxRgbBin(uvec4 a, uvec4 b) {
+  uint bin = 0u;
+  [[unroll]] for (uint c = 0u; c < 3u; ++c) bin = max(bin, ndUlpBin16(a[c], b[c]));
+  return bin;
+}
+bool ndRgbEqual(uvec4 a, uvec4 b) {
+  return ndUlp16(a.x, b.x) == 0u && ndUlp16(a.y, b.y) == 0u && ndUlp16(a.z, b.z) == 0u;
+}
+
+// ---------------------------------------------------------------------------------------
+// Mode 3: GPU selftest of the helpers (vectors from nd_selftest.h; 8 input words each).
+void ndSelftest(uint v) {
+  NdUintBufRO inb = NdUintBufRO(P.base);
+  uint kind = inb.u[v * 8u + 0u];
+  uint p0 = inb.u[v * 8u + 1u], p1 = inb.u[v * 8u + 2u], p2 = inb.u[v * 8u + 3u];
+  uint p3 = inb.u[v * 8u + 4u];
+  uvec4 o = uvec4(0u);
+  if (kind == 0u) o.x = ndF32ToF16Rte(uintBitsToFloat(p0));
+  else if (kind == 1u) o.x = ndF32ToF16Rtz(uintBitsToFloat(p0));
+  else if (kind == 2u) o = uvec4(ndUlp16(p0, p1), ndUlpBin16(p0, p1), uint(ndSignedUlp16(p0, p1)), ndOrd16(p0));
+  else if (kind == 3u) {
+    float ts, te;
+    ndTwoSum(ndF16ToF32(p0), ndSrcRound(p2, uintBitsToFloat(p1)), ts, te);
+    o = uvec4(ndBlendChannel(p2, p3, p0, uintBitsToFloat(p1)), floatBitsToUint(ts), floatBitsToUint(te), 0u);
+  } else if (kind == 4u || kind == 5u || kind == 6u || kind == 11u || kind == 12u) {
+    vec4 t = uintBitsToFloat(uvec4(p0, p1, p2, p3));
+    vec3 n;
+    if (kind == 4u) n = ndDecodeRt1Ps6(t);
+    else if (kind == 5u) n = ndDecodeRt1Ps0(t);
+    else if (kind == 6u) n = ndDecodeRt1Ps4(t);
+    else if (kind == 11u) n = ndDecodeRt1Ps9(t);
+    else n = ndDecodeRt1Ps14(t);
+    o = uvec4(floatBitsToUint(n), 0u);
+  } else if (kind == 7u) o.x = floatBitsToUint(lmul(uintBitsToFloat(p0), uintBitsToFloat(p1)));
+  else if (kind == 8u) o.x = floatBitsToUint(CL(1.0 / uintBitsToFloat(p0)));
+  else if (kind == 9u) o.x = floatBitsToUint(CL(inversesqrt(abs(uintBitsToFloat(p0)))));
+  else if (kind == 10u) o = floatBitsToUint(ndStencilGates(uintBitsToFloat(p0)));
+  else if (kind == 13u) o.x = floatBitsToUint(ndF16ToF32(p0));
+  else if (kind == 14u) o.x = ndF32ToF16Sticky(uintBitsToFloat(p0), uintBitsToFloat(p1), p2 != 0u);
+  // D17: the light-function helpers with explicit inputs (nd_light.glsl).
+  else if (kind == 15u) o.x = floatBitsToUint(ndVlen2(uintBitsToFloat(uvec3(p0, p1, p2))));
+  else if (kind == 16u) o.x = ndAlphaTestRef(uintBitsToFloat(p0), p1, uintBitsToFloat(p2)) ? 1u : 0u;
+  else if (kind == 17u)
+    o = floatBitsToUint(ndColorOutputWith(vec4(uintBitsToFloat(p0)), vec4(uintBitsToFloat(p1)),
+                                          vec4(uintBitsToFloat(p2)), vec4(uintBitsToFloat(p3))));
+  else if (kind == 18u) o.x = ndStencilOp(p0, p1, p2);
+  else if (kind == 19u) o.x = ndCompareU(p0, p1, p2) ? 1u : 0u;
+  else o = uvec4(0xDEADu);
+  NdVec4BufRW(P.native_out).v[v] = o;
+}
+
+// ---------------------------------------------------------------------------------------
+void main() {
+  uvec2 lid = gl_GlobalInvocationID.xy;
+  bool inside = lid.x < uint(max(P.rect.z, 0)) && lid.y < uint(max(P.rect.w, 0));
+
+  if (P.mode == 3u) {
+    if (inside && lid.y == 0u && ndAddrValid(P.base) && ndAddrValid(P.native_out)) ndSelftest(lid.x);
+    return;
+  }
+
+  for (uint w = gl_LocalInvocationIndex; w < ND_ST_WORDS; w += 64u) s_st[w] = 0u;
+  if (gl_LocalInvocationIndex < 6u) s_maxat[gl_LocalInvocationIndex] = 0u;
+  barrier();
+
+  uint my_max[6] = uint[6](0u, 0u, 0u, 0u, 0u, 0u);
+  uint my_loc = 0u;
+
+  if (inside) {
+    ivec2 gid = P.rect.xy + ivec2(lid);
+    my_loc = uint(gid.x) | (uint(gid.y) << 16);
+    uint idx = lid.y * uint(P.rect.z) + lid.x;
+    // D2: a base the draw's scope load-op CLEARs (no placement content) is the clear value.
+    uvec4 b16 = (P.flags & kNdOvBaseClear) != 0u ? uvec4(0u, 0u, 0u, 0x3C00u)
+                                                 : ndUnpackRgba16(NdPixBufRO(P.base).p[idx]);
+    uvec4 r16 = ndUnpackRgba16(NdPixBufRO(P.real_).p[idx]);
+    uint primary = min(P.primary_model, 5u);
+    int K = int((P.flags >> kNdOvBracketShift) & 0xFu);
+    bool early = (P.flags & kNdOvNoEarlyOut) == 0u;
+    bool sun_part = (P.flags & kNdOvSunPart) != 0u;
+    uint sbyte = 0u;
+    if (sun_part && ndAddrValid(P.stencil))
+      sbyte = (NdUintBufRO(P.stencil).u[idx >> 2] >> ((idx & 3u) * 8u)) & 0xFFu;
+
+    uvec4 S0 = b16, S1 = b16, S2 = b16, S3 = b16, S4 = b16, S5 = b16;
+    uvec4 Slo = b16, Shi = b16;
+    bool excluded = false, stencil_pass = false, variant = false;
+    uint last_slot = 0xFFFFu, last_fam = 15u;
+    float last_gloss = 0.0;
+    // D6: families whose lights changed this pixel's primary-model RGB (bit = family).
+    uint fam_mask = 0u;
+    // D8: some light's blend was applied to R, G or B (model independent).
+    bool applied = false;
+    // D18: an applied global ran the stage-15 PCF (main evaluation), any of them a shadow
+    // edge, and the last such PCF's four compare results.
+    bool sh_seen = false, sh_edge = false;
+    uint sh_bits = 0u;
+    // D19: an applied light's main evaluation hit an env edge (stage-6 lookup).
+    bool env_edge = false;
+    NdLightBuf LB = NdLightBuf(P.lights);
+    uint end = P.first_light + P.light_count;
+    for (uint i = P.first_light; i < end; ++i) {
+      g_L = LB.l[i];
+      if ((g_L.flags & kNdGpuExclude) != 0u) {
+        vec4 ax = g_L.aux;
+        bool all_px = ax.x > ax.z;
+        vec2 g = vec2(gid);
+        if (all_px || (g.x >= ax.x && g.x < ax.z && g.y >= ax.y && g.y < ax.w)) {
+          excluded = true;
+          break;
+        }
+        continue;
+      }
+      // The global's own stencil write (pass / fail op, write mask; no depth test on a
+      // global), seen by the next global of the part (D2). aux = (wmask, pass op, fail op,
+      // 1) as small integers; aux.w == 0: no write. The pixel shader runs before the
+      // (late) stencil test whenever it can discard (alpha test): a discarded fragment
+      // writes no stencil, on either op.
+      bool st_write = false;
+      uint st_ref = 0u;
+      if ((g_L.flags & kNdGpuSun) != 0u && sun_part && (g_L.stencil & 1u) != 0u) {
+        uint mask = (g_L.stencil >> 16) & 0xFFu;
+        st_ref = (g_L.stencil >> 8) & 0xFFu;
+        bool spass = ndCompareU((g_L.stencil >> 1) & 7u, st_ref & mask, sbyte & mask);
+        st_write = g_L.aux.w == 1.0;
+        if (!spass) {
+          uint fop = uint(g_L.aux.z) & 7u;
+          if (st_write && fop != 0u) {
+            vec4 discard_probe;
+            if ((g_L.flags & kNdGpuAlphaTest) == 0u ||
+                ndEval(gid, 0, early, false, discard_probe)) {
+              uint wmask = uint(g_L.aux.x) & 0xFFu;
+              sbyte = (sbyte & ~wmask) | (ndStencilOp(fop, sbyte, st_ref) & wmask);
+            }
+          }
+          continue;
+        }
+        stencil_pass = true;
+      }
+      uint blend = g_L.blend;
+      bool need_alpha = ndBlendMode(blend, 3u) != kNdModeKeep;
+      vec4 o;
+      if (!ndEval(gid, 0, early, need_alpha, o)) continue;
+      if (g_ndShSeen) {
+        sh_seen = true;
+        sh_edge = sh_edge || g_ndShEdge;
+        sh_bits = g_ndShBits;
+      }
+      env_edge = env_edge || g_ndEnvEdge;
+      if (st_write) {
+        uint wmask = uint(g_L.aux.x) & 0xFFu;
+        sbyte = (sbyte & ~wmask) | (ndStencilOp(uint(g_L.aux.y) & 7u, sbyte, st_ref) & wmask);
+      }
+      float gloss = g_ndGloss;
+      uvec4 before = S0;
+      if (primary == 1u) before = S1; else if (primary == 2u) before = S2;
+      else if (primary == 3u) before = S3; else if (primary == 4u) before = S4;
+      else if (primary == 5u) before = S5;
+      [[unroll]] for (uint ch = 0u; ch < 4u; ++ch) {
+        uint md = ndBlendMode(blend, ch);
+        if (md == kNdModeKeep || (md == kNdModeAdd && o[ch] == 0.0)) continue;
+        if (ch < 3u) applied = true;
+        S0[ch] = ndBlendChannel(0u, md, S0[ch], o[ch]);
+        S1[ch] = ndBlendChannel(1u, md, S1[ch], o[ch]);
+        S2[ch] = ndBlendChannel(2u, md, S2[ch], o[ch]);
+        S3[ch] = ndBlendChannel(3u, md, S3[ch], o[ch]);
+        S4[ch] = ndBlendChannel(4u, md, S4[ch], o[ch]);
+        S5[ch] = ndBlendChannel(5u, md, S5[ch], o[ch]);
+      }
+      if (K > 0) {
+        vec4 op, om;
+        bool wp = ndEval(gid, K, early, false, op);
+        bool wm = ndEval(gid, -K, early, false, om);
+        vec3 lo = o.rgb, hi = o.rgb;
+        if (wp) { lo = min(lo, op.rgb); hi = max(hi, op.rgb); }
+        if (wm) { lo = min(lo, om.rgb); hi = max(hi, om.rgb); }
+        if (any(notEqual(lo, hi))) variant = true;
+        [[unroll]] for (uint ch = 0u; ch < 3u; ++ch) {
+          uint md = ndBlendMode(blend, ch);
+          if (md == kNdModeKeep) continue;
+          Slo[ch] = ndBlendChannel(primary, md, Slo[ch], lo[ch]);
+          Shi[ch] = ndBlendChannel(primary, md, Shi[ch], hi[ch]);
+        }
+      }
+      uvec4 after = S0;
+      if (primary == 1u) after = S1; else if (primary == 2u) after = S2;
+      else if (primary == 3u) after = S3; else if (primary == 4u) after = S4;
+      else if (primary == 5u) after = S5;
+      if (!ndRgbEqual(before, after)) {
+        last_slot = min(g_L.order, ND_OV_MAX_LIGHTS - 1u);
+        last_fam = min(g_L.family, 15u);
+        last_gloss = gloss;
+        fam_mask |= 1u << last_fam;
+        sAdd(ND_ST_LIGHT + last_slot * 4u + 0u, 1u);
+        sAdd(ND_ST_FAM + last_fam * 4u + 0u, 1u);
+      }
+    }
+
+    uvec4 Sp = S0;
+    if (primary == 1u) Sp = S1; else if (primary == 2u) Sp = S2;
+    else if (primary == 3u) Sp = S3; else if (primary == 4u) Sp = S4;
+    else if (primary == 5u) Sp = S5;
+
+    if (excluded) {
+      sAdd(ND_ST_PX_EXCLUDED, 1u);
+      if ((P.flags & kNdOvWriteImages) != 0u) {
+        if (ndAddrValid(P.native_out)) NdPixBuf(P.native_out).p[idx] = ndPackRgba16(b16);
+        if (ndAddrValid(P.aux_out)) NdUintBuf(P.aux_out).u[idx] = 0xFFFFFFFFu;
+      }
+    } else {
+      sAdd(ND_ST_PX, 1u);
+      if (stencil_pass) sAdd(ND_ST_PX_STENCIL_PASS, 1u);
+      bool touched = last_slot != 0xFFFFu;
+      if (touched) sAdd(ND_ST_PX_TOUCHED, 1u);
+      bool alpha_info = (P.flags & kNdOvAlphaInformational) != 0u;
+      // D8: act(ive) = a light applied to RGB, or the real RGB changed (step_exact counts
+      // these only). D10: with alpha informational (P1: coverage is not replayed, the
+      // replay adds alpha wherever the gate is open) hist_a / max_ulp_a count active px
+      // only, so a step light outside the window no longer fills hist_a[10].
+      bool act = applied || !ndRgbEqual(r16, b16);
+      if (act) sAdd(ND_ST_PX_ACTIVE, 1u);
+      bool alpha_hist = !alpha_info || act;
+      uint prim_max = 0u;
+      int prim_signed = 0;
+      [[unroll]] for (uint m = 0u; m < 6u; ++m) {
+        uvec4 Sm = S0;
+        if (m == 1u) Sm = S1; else if (m == 2u) Sm = S2; else if (m == 3u) Sm = S3;
+        else if (m == 4u) Sm = S4; else if (m == 5u) Sm = S5;
+        uint mx = ndMaxRgbUlp(Sm, r16);
+        uint ua = ndUlp16(Sm.w, r16.w);
+        if (ndClassMismatch16(Sm.w, r16.w)) ua = 0xFFFFFFFFu;
+        bool ex_rgb = mx == 0u;
+        bool ex = ex_rgb && (alpha_info || ua == 0u);
+        if (ex) sAdd(ND_ST_EXACT + m, 1u);
+        if (ex_rgb) sAdd(ND_ST_EXACT_RGB + m, 1u);
+        if (act && ex) sAdd(ND_ST_EXACT_ACTIVE + m, 1u);
+        if (act && ex_rgb) sAdd(ND_ST_EXACT_RGB_ACTIVE + m, 1u);
+        sAdd(ND_ST_HIST_RGB + m * 12u + ndMaxRgbBin(Sm, r16), 1u);
+        if (alpha_hist) sAdd(ND_ST_HIST_A + m * 12u + ndUlpBin16(Sm.w, r16.w), 1u);
+        uint mxc = min(mx, 0xFFFFu);
+        my_max[m] = mxc;
+        sMax(ND_ST_MAX_ULP_RGB + m, mxc);
+        if (alpha_hist) sMax(ND_ST_MAX_ULP_A + m, min(ua, 0xFFFFu));
+        int sg = ndSignedUlp16(Sm.x, r16.x) + ndSignedUlp16(Sm.y, r16.y) + ndSignedUlp16(Sm.z, r16.z);
+        if (sg != 0) atomicAdd(s_st[ND_ST_SIGNED_RGB + m], uint(sg));
+        if (m == primary) { prim_max = mxc; prim_signed = sg; }
+      }
+      // Per light: the last toucher. Per family (D6): every family that changed the
+      // pixel, and separately the pixels changed by one family only (sole).
+      bool sole = bitCount(fam_mask) == 1;
+      if (prim_max > 0u && touched) {
+        sAdd(ND_ST_LIGHT + last_slot * 4u + 1u, 1u);
+        if (prim_max > 2u) sAdd(ND_ST_LIGHT + last_slot * 4u + 2u, 1u);
+        sMax(ND_ST_LIGHT + last_slot * 4u + 3u, prim_max);
+      }
+      for (uint fb = fam_mask; fb != 0u; fb &= fb - 1u) {
+        uint f = uint(findLSB(fb));
+        sAdd(ND_ST_FAM_PX + f, 1u);
+        if (sole) sAdd(ND_ST_FAM_SOLE + f * 4u + 0u, 1u);
+        if (prim_max == 0u) continue;
+        sAdd(ND_ST_FAM + f * 4u + 1u, 1u);
+        if (prim_max > 2u) sAdd(ND_ST_FAM + f * 4u + 2u, 1u);
+        sMax(ND_ST_FAM + f * 4u + 3u, prim_max);
+        if (prim_signed != 0) atomicAdd(s_st[ND_ST_FAM_SIGNED + f], uint(prim_signed));
+        if (sole) {
+          sAdd(ND_ST_FAM_SOLE + f * 4u + 1u, 1u);
+          if (prim_max > 2u) sAdd(ND_ST_FAM_SOLE + f * 4u + 2u, 1u);
+          sMax(ND_ST_FAM_SOLE + f * 4u + 3u, prim_max);
+          if (prim_signed != 0) atomicAdd(s_st[ND_ST_FAM_SOLE_SIGNED + f], uint(prim_signed));
+        }
+      }
+      if (P.mode == 1u) {
+        bool ch_nat = !ndRgbEqual(Sp, b16);
+        bool ch_real = !ndRgbEqual(r16, b16);
+        uint cls = 0u;
+        if (prim_max != 0u) cls = (ch_nat && ch_real) ? 1u : (ch_nat ? 2u : 3u);
+        sAdd(ND_ST_CLS + cls, 1u);
+      }
+      // Amendment C3: fp16-subnormal pixels (Adreno RT blending may flush them).
+      bool subn = false;
+      [[unroll]] for (uint c = 0u; c < 3u; ++c)
+        subn = subn || ndIsSubnormal16(Sp[c]) || ndIsSubnormal16(r16[c]);
+      if (subn) sAdd(ND_ST_BRACKET + 6u, 1u);
+      // Amendment C1: bracket (primary model, RGB).
+      bool outside = prim_max > 0u;
+      if (K > 0) {
+        sAdd(ND_ST_BRACKET + 0u, 1u);
+        uint dist = 0u;
+        bool wide = false;
+        [[unroll]] for (uint c = 0u; c < 3u; ++c) {
+          uint a = ndOrd16(Sp[c]), l = ndOrd16(Slo[c]), h = ndOrd16(Shi[c]);
+          uint lo = min(a, min(l, h)), hi = max(a, max(l, h));
+          if (lo != hi) wide = true;
+          uint r = ndOrd16(r16[c]);
+          if (ndIsNan16(r16[c]) != ndIsNan16(Sp[c])) { dist = 0xFFFFu; continue; }
+          if (r + 1u < lo) dist = max(dist, lo - 1u - r);
+          if (r > hi + 1u) dist = max(dist, r - hi - 1u);
+        }
+        outside = dist > 0u;
+        if (wide || variant) {
+          sAdd(ND_ST_BRACKET + 4u, 1u);
+          if (prim_max > 0u) sAdd(ND_ST_BRACKET + 5u, 1u);
+        }
+        if (outside) {
+          sAdd(ND_ST_BRACKET + 2u, 1u);
+          sMax(ND_ST_BRACKET + 3u, min(dist, 0xFFFFu));
+          if (touched) sAdd(ND_ST_LIGHT_OUTSIDE + last_slot, 1u);
+          for (uint fb = fam_mask; fb != 0u; fb &= fb - 1u) {
+            uint f = uint(findLSB(fb));
+            sAdd(ND_ST_FAM_OUTSIDE + f, 1u);
+            if (sole) sAdd(ND_ST_FAM_SOLE_OUTSIDE + f, 1u);
+          }
+        } else {
+          sAdd(ND_ST_BRACKET + 1u, 1u);
+        }
+      }
+      if (touched) {
+        uint gb = ndGlossBucket(last_gloss);
+        sAdd(ND_ST_GLOSS + gb * 2u, 1u);
+        if (outside) sAdd(ND_ST_GLOSS + gb * 2u + 1u, 1u);
+      }
+      // D18: shadow / shadow-edge px; the errors outside the edges (G4).
+      if (sh_seen) sAdd(ND_ST_SHADOW + 0u, 1u);
+      if (sh_edge) {
+        sAdd(ND_ST_SHADOW + 1u, 1u);
+        if (prim_max > 0u) sAdd(ND_ST_SHADOW + 2u, 1u);
+        if (prim_max > 2u) sAdd(ND_ST_SHADOW + 3u, 1u);
+        if (outside) sAdd(ND_ST_SHADOW + 7u, 1u);
+      } else {
+        if (prim_max > 2u) sAdd(ND_ST_SHADOW + 4u, 1u);
+        sMax(ND_ST_SHADOW + 5u, prim_max);
+        if (outside) sAdd(ND_ST_SHADOW + 6u, 1u);
+      }
+      // D19: env-edge px; of the non-shadow-edge px the env-edge ones with ULP > 2, and the
+      // max ULP of the px off both edges (G4 crit. 2 "off the shadow edges and off env-edge").
+      if (env_edge) {
+        sAdd(ND_ST_ENV + 0u, 1u);
+        if (!sh_edge && prim_max > 2u) sAdd(ND_ST_ENV + 1u, 1u);
+      } else if (!sh_edge) {
+        sMax(ND_ST_ENV + 2u, prim_max);
+      }
+      if ((P.flags & kNdOvWriteImages) != 0u) {
+        if (ndAddrValid(P.native_out)) NdPixBuf(P.native_out).p[idx] = ndPackRgba16(Sp);
+        // P1: min(ULP, 0xFFFF) | last toucher << 16 (0xFFFF none). D18, P0 (sun part, at most
+        // 255 globals): bits 16-23 last toucher (0xFF none), 24-27 the last PCF's compare
+        // results (tap k = bit 24 + k), 28 shadow edge, 29 a PCF ran, 30 env edge (D19).
+        uint aux_word = min(prim_max, 0xFFFFu) | (last_slot << 16);
+        if (sun_part)
+          aux_word = min(prim_max, 0xFFFFu) | (min(last_slot, 0xFFu) << 16) | (sh_bits << 24) |
+                     (sh_edge ? (1u << 28) : 0u) | (sh_seen ? (1u << 29) : 0u) |
+                     (env_edge ? (1u << 30) : 0u);
+        if (ndAddrValid(P.aux_out)) NdUintBuf(P.aux_out).u[idx] = aux_word;
+      }
+    }
+  }
+
+  barrier();
+  if (inside) {
+    [[unroll]] for (uint m = 0u; m < 6u; ++m)
+      if (my_max[m] != 0u && my_max[m] == s_st[ND_ST_MAX_ULP_RGB + m]) s_maxat[m] = my_loc;
+  }
+  barrier();
+
+  // Flush to the global statistics block.
+  if (!ndAddrValid(P.stats)) return;
+  NdUintBuf G = NdUintBuf(P.stats);
+  for (uint w = gl_LocalInvocationIndex; w < ND_ST_WORDS; w += 64u) {
+    if (ndIsSkippedWord(w)) continue;
+    uint v = s_st[w];
+    if (v == 0u) continue;
+    if (ndIsMaxWord(w)) {
+      uint old = atomicMax(G.u[w], v);
+      if (w >= ND_ST_MAX_ULP_RGB && w < ND_ST_MAX_ULP_A && v >= old)
+        G.u[ND_ST_MAX_AT + (w - ND_ST_MAX_ULP_RGB)] = s_maxat[w - ND_ST_MAX_ULP_RGB];
+    } else {
+      atomicAdd(G.u[w], v);
+    }
+  }
+
+  // Echo (one invocation of the dispatch): what the GPU read through each light's BDAs.
+  if (gl_GlobalInvocationID.x == 0u && gl_GlobalInvocationID.y == 0u) {
+    NdLightBuf LB = NdLightBuf(P.lights);
+    uint end = P.first_light + P.light_count;
+    for (uint i = P.first_light; i < end; ++i) {
+      g_L = LB.l[i];
+      if ((g_L.flags & kNdGpuExclude) != 0u) continue;
+      uint slot = min(g_L.order, ND_OV_MAX_LIGHTS - 1u);
+      uint e = ND_ST_ECHO + slot * 8u;
+      bool local_ = (g_L.flags & kNdGpuSun) == 0u;
+      vec4 c1 = local_ ? ndVsC(g_L.vs_base + 1u) : vec4(0.0);
+      float c4 = local_ ? ndVsC(g_L.vs_base + 4u).x : 0.0;
+      G.u[e + 0u] = floatBitsToUint(c1.x);
+      G.u[e + 1u] = floatBitsToUint(c1.y);
+      G.u[e + 2u] = floatBitsToUint(c1.z);
+      G.u[e + 3u] = floatBitsToUint(c4);
+      G.u[e + 4u] = ndSharedU(kNdSharedColorOut + 0u);
+      G.u[e + 5u] = ndSharedU(kNdSharedColorOut + 16u);
+      G.u[e + 6u] = ndSharedU(kNdSharedColorOut + 32u);
+      G.u[e + 7u] = floatBitsToUint(local_ ? ndPsC(209u).z : ndPsC(208u).z);
+    }
+  }
+}

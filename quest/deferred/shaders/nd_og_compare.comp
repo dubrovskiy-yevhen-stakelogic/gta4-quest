@@ -1,0 +1,136 @@
+#version 450
+// O-G oracle (quest/deferred/nd_og_oracle.inc): bit-for-bit comparison of the G-buffer the reference path (A) wrote
+// into the real images with the one the alternative path
+// (B) wrote into the scratch twins, for one eye. One invocation per pixel of the whole image.
+//
+// RT0..RT2 are 4-byte UNORM / SRGB colour formats (NdIsGbufColorFormat): texelFetch converts
+// each stored code with the same fixed conversion for both images, and that conversion is
+// injective (8 / 10 / 2-bit codes map to distinct floats), so equal float bits <=> equal stored
+// bits. Depth is compared as float bits (a D32_SFLOAT depth is returned as stored; the only
+// conceivable collapse would be a denormal flush, which both images share and which no G-buffer
+// depth in [0, 1] of a finite camera produces). Stencil is compared as the stored 8-bit value
+// through a stencil-aspect view.
+//
+// Result (std430 uint words, the host fills 0..6 and 15..16 with 0 and 7..14 with ~0 first):
+//   0..4  pixels whose RT0 / RT1 / RT2 / depth / stencil differ
+//   5     pixels with any difference
+//   6     pixels compared
+//   7..11 first differing pixel per class, (y << 16) | x (~0: none)
+//   12    first differing pixel of any class
+//   13 14 15 16  bounding box of every differing pixel: min x, min y, max x, max y
+// S1 D1 (only with push word 3 bit 0, which the O-CL compare sets under gta4_quest_c_sh_diag; every other caller
+// pushes 0 and these words stay as the host filled them):
+//   17    the largest |bits(A) - bits(B)| of a differing depth (depth ULPs)
+//   18 19 differing depths with bits(B) > bits(A) / bits(B) < bits(A)
+//   20..23 per quadrant (x >= width / 2) + 2 (y >= height / 2): the first differing depth pixel as ~((y << 16) | x)
+//         (atomicMax of the complement: 0 = none, so the host's zero fill of 15..31 needs no change)
+//
+// Build: bash quest/tools/nd/build_og_shader.sh -> nd_og_compare_comp_spv.h.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D u_ref_rt[3];
+layout(set = 0, binding = 1) uniform sampler2D u_alt_rt[3];
+layout(set = 0, binding = 2) uniform sampler2D u_ref_depth;
+layout(set = 0, binding = 3) uniform sampler2D u_alt_depth;
+layout(set = 0, binding = 4) uniform usampler2D u_ref_stencil;
+layout(set = 0, binding = 5) uniform usampler2D u_alt_stencil;
+layout(set = 0, binding = 6, std430) buffer Result { uint v[32]; } u_result;
+
+layout(push_constant) uniform Push {
+  uint width;
+  uint height;
+  uint mask;  // bit 0..2 RT0..RT2, bit 3 depth, bit 4 stencil: the classes compared
+  uint pad;   // bit 0: the S1 D1 depth words 17..23 (0 for every caller but the O-CL diag)
+} pc;
+
+shared uint s_count[7];
+shared uint s_first[6];
+shared uint s_box[4];
+shared uint s_d1[7];  // Max ULP, B far, B near, quadrant keys (complemented)
+
+bool RtDiffers(vec4 a, vec4 b) {
+  return any(notEqual(floatBitsToUint(a), floatBitsToUint(b)));
+}
+
+void main() {
+  const uint li = gl_LocalInvocationIndex;
+  if (li < 7u) {
+    s_count[li] = 0u;
+    s_d1[li] = 0u;
+  }
+  if (li < 6u) s_first[li] = 0xFFFFFFFFu;
+  if (li < 2u) s_box[li] = 0xFFFFFFFFu;
+  else if (li < 4u) s_box[li] = 0u;
+  memoryBarrierShared();
+  barrier();
+
+  const uvec2 p = gl_GlobalInvocationID.xy;
+  if (p.x < pc.width && p.y < pc.height) {
+    const ivec2 c = ivec2(p);
+    const uint key = (p.y << 16) | p.x;
+    uint diffs = 0u;
+    if ((pc.mask & 1u) != 0u && RtDiffers(texelFetch(u_ref_rt[0], c, 0), texelFetch(u_alt_rt[0], c, 0)))
+      diffs |= 1u;
+    if ((pc.mask & 2u) != 0u && RtDiffers(texelFetch(u_ref_rt[1], c, 0), texelFetch(u_alt_rt[1], c, 0)))
+      diffs |= 2u;
+    if ((pc.mask & 4u) != 0u && RtDiffers(texelFetch(u_ref_rt[2], c, 0), texelFetch(u_alt_rt[2], c, 0)))
+      diffs |= 4u;
+    if ((pc.mask & 8u) != 0u) {
+      const uint ba = floatBitsToUint(texelFetch(u_ref_depth, c, 0).r);
+      const uint bb = floatBitsToUint(texelFetch(u_alt_depth, c, 0).r);
+      if (ba != bb) {
+        diffs |= 8u;
+        if ((pc.pad & 1u) != 0u) {
+          atomicMax(s_d1[0], ba > bb ? ba - bb : bb - ba);
+          atomicAdd(s_d1[bb > ba ? 1u : 2u], 1u);
+          const uint quadrant = (p.x >= pc.width / 2u ? 1u : 0u) + (p.y >= pc.height / 2u ? 2u : 0u);
+          atomicMax(s_d1[3u + quadrant], ~key);
+        }
+      }
+    }
+    if ((pc.mask & 16u) != 0u &&
+        (texelFetch(u_ref_stencil, c, 0).r & 0xFFu) != (texelFetch(u_alt_stencil, c, 0).r & 0xFFu))
+      diffs |= 16u;
+    atomicAdd(s_count[6], 1u);
+    if (diffs != 0u) {
+      for (uint i = 0u; i < 5u; ++i) {
+        if ((diffs & (1u << i)) != 0u) {
+          atomicAdd(s_count[i], 1u);
+          atomicMin(s_first[i], key);
+        }
+      }
+      atomicAdd(s_count[5], 1u);
+      atomicMin(s_first[5], key);
+      atomicMin(s_box[0], p.x);
+      atomicMin(s_box[1], p.y);
+      atomicMax(s_box[2], p.x);
+      atomicMax(s_box[3], p.y);
+    }
+  }
+
+  memoryBarrierShared();
+  barrier();
+  if (li == 0u) {
+    for (uint i = 0u; i < 7u; ++i) {
+      if (s_count[i] != 0u) atomicAdd(u_result.v[i], s_count[i]);
+    }
+    if (s_count[5] != 0u) {
+      for (uint i = 0u; i < 6u; ++i) {
+        if (s_first[i] != 0xFFFFFFFFu) atomicMin(u_result.v[7u + i], s_first[i]);
+      }
+      atomicMin(u_result.v[13], s_box[0]);
+      atomicMin(u_result.v[14], s_box[1]);
+      atomicMax(u_result.v[15], s_box[2]);
+      atomicMax(u_result.v[16], s_box[3]);
+    }
+    if ((pc.pad & 1u) != 0u && s_count[3] != 0u) {
+      atomicMax(u_result.v[17], s_d1[0]);
+      if (s_d1[1] != 0u) atomicAdd(u_result.v[18], s_d1[1]);
+      if (s_d1[2] != 0u) atomicAdd(u_result.v[19], s_d1[2]);
+      for (uint i = 0u; i < 4u; ++i) {
+        if (s_d1[3u + i] != 0u) atomicMax(u_result.v[20u + i], s_d1[3u + i]);
+      }
+    }
+  }
+}

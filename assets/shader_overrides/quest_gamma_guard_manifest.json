@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "overrides": [
+    {
+      "stage": "pixel",
+      "hash": "0x5D2A71133DA823F7",
+      "language": "hlsl",
+      "source": "depth_of_field/composite_5d2a71133da823f7.hlsl",
+      "entry_point": "shaderMain",
+      "specialization_constants_mask": "0x00000702",
+      "defines": [
+        "GTA4_RECOMP",
+        "GTA4_QUEST_BLACK_GAMMA_GUARD"
+      ]
+    },
+    {
+      "stage": "pixel",
+      "hash": "0x7756A65D296806FF",
+      "language": "hlsl",
+      "source": "depth_of_field/composite_7756a65d296806ff.hlsl",
+      "entry_point": "shaderMain",
+      "specialization_constants_mask": "0x00000702",
+      "defines": [
+        "GTA4_RECOMP",
+        "GTA4_QUEST_BLACK_GAMMA_GUARD"
+      ]
+    }
+  ]
+}

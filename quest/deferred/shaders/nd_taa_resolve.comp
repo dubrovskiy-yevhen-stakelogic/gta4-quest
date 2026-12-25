@@ -1,0 +1,382 @@
+#version 450
+// TAA, pass T1 of one eye: a port of an earlier port TAA v1 pass T1. The algorithm, constants and formulas are the earlier port's;
+// only the glue differs (marked GTA IV):
+// temporal accumulation of the eye's pre-HUD scene (GTA IV: the frame's final composite target, read right after the
+// composite and before the first HUD draw - so no HUD mask / pre-HUD snapshot is needed) and that eye's own history,
+// reprojected with the frame's eye depth and camera. No motion vectors, no projection jitter.
+// - current sample: 3x3 Gaussian (k 2.3, no jitter: constant weights), or (flag kCurScene, default) this frame's
+//   pixel - a still view then converges to exactly today's image;
+// - history: 5-tap Catmull-Rom at the reprojected position (nearest-of-cross depth, homogeneous: sky = pure rotation),
+//   clipped to the YCoCg box mean +- gamma sigma (at least 1/255) of the 3x3 neighbourhood, grown to contain the
+//   current sample; a clipped history loses weight; history that lands outside the image or fails the one-sided
+//   disocclusion test (all four history depths nearer, or all farther, than the point; only within 1 / w_test metres)
+//   is dropped;
+// - weight n (alpha of the history): n' = min(n + 1, n_max(motion)).
+// Display: mix(scene, TAA, b), b = confidence (0 at n' = 1, 1 from n' = 3) faded out in the near field (cockpit,
+// hands, bike: they move with the vehicle, not the world). b = 0 is exactly today's image, so a reset, a rejected pixel
+// or the near field look like TAA off.
+// Nearest depth: the 5-tap cross of the 3x3. Also writes this frame's nearest inverse depth as the next frame's history
+// depth.
+// GTA IV glue: (a) the earlier port's xe_prehud and xe_scene are the same image (the composite target), no HUD-mask fallback;
+// (b) the depth is the eye's depth attachment (DEPTH aspect, d = clip z / w of a forward-Z RAGE projection), the
+// nearest tap is the MAX OF 1 / D (the earlier port: max d of a reversed-Z buffer = the same tap), (c) the history depth is an
+// R32F image per eye instead of the earlier port's SSBO planes; (d) the dispatch covers the eye-window rectangle (origin push);
+// (e) the display is RGBA16F (blitted back into the eye image: the scene's own alpha is kept unless SH follows);
+// (f) the rectangle is the union of both eyes' windows (one mirrored blit), so outside THIS eye's own window
+// (win_min / win_max; the other eye's side, never shown for this eye) a cheap path: display = the scene (blend 0),
+// history n = 0 (never used by a reprojection), history depth 0 - no 3x3, no history taps.
+// ND_TAA_FULL_DIAG (glslc -D, quest/tools/nd/build_taa_full_diag_shaders.sh -> nd_taa_full_diag_spv.h) adds, as a
+// SEPARATE module, the FULL counters (specialization kStats: the LITE lite_stats words per eye, binding 7) and two
+// cost-ceiling arms (kNoDisplay: no display store - the host skips the blit too;
+// kNoHistDepth: no history-depth plane read / write). Every DIAG line sits inside #ifdef ND_TAA_FULL_DIAG, so the
+// default compile (no define: nd_taa_spv.h kNdTaaResolveCsSpv) is the same token stream and the same SPIR-V as before.
+// Branch taa-zero-weight-census, DIAG only: the zero-weight census words (binding 8, on the kStats frames) and the
+// DIRECT net-ceiling arm (specialization 3 kDirect, binding 9: a scratch rgba8 store).
+#extension GL_EXT_samplerless_texture_functions : require
+#ifdef ND_TAA_FULL_DIAG
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#endif
+layout(local_size_x = 16, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform texture2D xe_depth;       // the eye's depth (DEPTH aspect)
+layout(set = 0, binding = 1) uniform texture2D xe_scene;       // the eye's composite target (pre-HUD scene)
+layout(set = 0, binding = 2) uniform sampler2D xe_hist;        // this eye's history (linear, clamp)
+layout(set = 0, binding = 3) uniform texture2D xe_hist_depth;  // its inverse depth (R32F)
+layout(set = 0, binding = 4, rgba16f) uniform writeonly image2D xe_hist_out;
+layout(set = 0, binding = 5, r32f) uniform writeonly image2D xe_taa_depth_out;
+layout(set = 0, binding = 6, rgba16f) uniform writeonly image2D xe_display;
+#ifdef ND_TAA_FULL_DIAG
+// FULL counters: this eye's words of this slot (nd_taa_logic.h kNdTaaSt*: 0 processed, 1 inside (the history tap was
+// taken), 2 clipped (of inside, clip ratio > 1.25), 3 near, 4 b > 0, 5 b >= 0.9, 6 sum round(16 n_new), 7 cheap).
+layout(set = 0, binding = 7, std430) buffer FullStats { uint v[8]; } stats;
+layout(constant_id = 0) const bool kStats = false;        // count the words (nd_taa_logic.h kNdTaaFullSpecStats)
+layout(constant_id = 1) const bool kNoDisplay = false;    // CEILING (a): no display store (picture = TAA off)
+layout(constant_id = 2) const bool kNoHistDepth = false;  // CEILING (b): no history-depth read / write (wrong test)
+shared uint s_st[8];
+uint g_st[8];  // this invocation's words
+// Zero-weight census (nd_taa_logic.h kNdTaaZw*, counted on the kStats frames): binding 8 = this eye's words (0 a0, 1
+// occl, 2 clip0, 3 any, 4 n_max < 1, 5-7 8x8 tiles / all e0 / any e0, 8-10 the same per 16x8 workgroup, 11 h0, 12 e0,
+// 13-15 the real subgroups (waves) / all e0 / any e0, 16 the OR of the gl_SubgroupSize values seen). e0 = the weight is
+// known to be 0 BEFORE the clip work (no history tap, or the pre-clip weight a0 / occl is 0): the pixels a zero-weight
+// fast path could skip; clip0 pixels are h0 but not e0. g_zw 17..20 = this invocation's (processed, e0) in its 8x8 half
+// (local x < 8: 17 / 18, else 19 / 20).
+layout(set = 0, binding = 8, std430) buffer FullZw { uint v[17]; } zw;
+// DIRECT net-ceiling arm (ceiling bit 8): the resolved colour converted as the display -> target blit converts it
+// (the display's RGBA16F texel -> unorm8, NdDirectValue) into the scratch image (layer = this eye); a 1x1 dummy is
+// bound when kDirect is false.
+layout(set = 0, binding = 9, rgba8) uniform writeonly image2D xe_direct;
+layout(constant_id = 3) const bool kDirect = false;
+shared uint s_zw[21];
+uint g_zw[21];
+float zw_pre = 0.0;  // the weight before the clip multiply (0 when no history tap was taken)
+// The display texel's unorm8: the fp32 value rounded to half precision as the RGBA16F display store rounds it, then to
+// the nearest unorm8 k (the Vulkan-preferred float -> unorm rule; exact here: the half has <= 11 significant bits),
+// stored as (k + 0.25) / 255 so that any conforming float -> unorm store (nearest or towards zero) writes k.
+// The half rounding is toward zero (the 13 dropped mantissa bits cleared, in integer math): the PC's RGBA16F imageStore
+// truncates (tests/nd_taa_full_v_gpu.cpp: with it the scratch equals nearest(display half) in every channel; round to
+// nearest even differed in ~1 % of the channels, packHalf2x16 + unpackHalf2x16 in ~0.5 %). The display store's f16
+// rounding is implementation-defined, the Adreno's is NOT known: there the scratch may differ by 1 unorm LSB in a few
+// channels (a diagnostic; the arm prices the store, its bits are not read). The PC's own blit differs from "nearest"
+// by 1 LSB (down) in ~0.1 % of the channels: no shader store reproduces a blit's private rule on every device.
+// Values are clamped to [0, 1] like the blit; a half subnormal is below 0.5 / 255 and gives 0 either way.
+vec4 NdDirectValue(vec4 v) {
+  const uvec4 u = floatBitsToUint(v) & ~uvec4(0x1FFFu);
+  const vec4 k = floor(clamp(uintBitsToFloat(u), 0.0, 1.0) * 255.0 + 0.5);
+  return (k + 0.25) * (1.0 / 255.0);
+}
+#define ND_MAIN ResolvePixel
+#else
+#define ND_MAIN main
+#endif
+layout(push_constant) uniform XePush {
+  vec4 ray;        // pixel centre (x, y) -> current view tangents (ray.x * x + ray.y, ray.z * y + ray.w)
+  vec4 hist_proj;  // history view tangents (u, v) -> history pixel (.x * u + .y, .z * v + .w)
+  vec4 m0;         // current view -> history view: rotation row (xyz), translation in m (w)
+  vec4 m1;
+  vec4 m2;
+  vec4 tune;       // clip gamma, n max still, n max moving, 1 / motion px
+  float inv_depth_a;  // 1 / view depth (1/m) = a * depth + b
+  float inv_depth_b;
+  uint size;        // width | height << 16
+  uint depth_size;  // depth image width | height << 16
+  uint flags;
+  uint origin;      // GTA IV: the processed rectangle's top-left (x | y << 16); the earlier port: max_count
+  float w_near;     // 1 / near-field distance (1/m)
+  float w_test;     // 1 / disocclusion test distance (1/m), 0 = off
+  uint win_min;     // GTA IV: this eye's own window (x | y << 16), inclusive
+  uint win_max;     // exclusive; outside it the cheap path
+} pc;
+
+const uint kReset = 1u;          // no valid history
+const uint kAlphaBlend = 2u;     // GTA IV: display alpha = blend (SH follows); else the scene's alpha
+const uint kDebugConf = 8u;      // display = pure TAA
+const uint kDebugHistory = 16u;  // display = reprojected history, unclipped
+const uint kCurScene = 32u;      // current sample = the scene pixel, not the 3x3 Gaussian
+
+const float kEdge = 0.10025884;    // exp(-2.3)
+const float kCorner = 0.01005184;  // exp(-4.6)
+
+vec3 RgbToYCoCg(vec3 c) {
+  return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25)));
+}
+vec3 YCoCgToRgb(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+
+// 5-tap Catmull-Rom (bilinear taps); alpha from the centre tap.
+vec4 HistoryCatmullRom(vec2 pos, vec2 rcp_size) {
+  vec2 t1 = floor(pos - 0.5) + 0.5, f = pos - t1;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+  vec2 t0 = (t1 - 1.0) * rcp_size, t3 = (t1 + 2.0) * rcp_size, t12 = (t1 + w2 / w12) * rcp_size;
+  vec4 centre = textureLod(xe_hist, t12, 0.0);
+  vec3 c = textureLod(xe_hist, vec2(t12.x, t0.y), 0.0).rgb * (w12.x * w0.y) +
+           textureLod(xe_hist, vec2(t0.x, t12.y), 0.0).rgb * (w0.x * w12.y) +
+           centre.rgb * (w12.x * w12.y) +
+           textureLod(xe_hist, vec2(t3.x, t12.y), 0.0).rgb * (w3.x * w12.y) +
+           textureLod(xe_hist, vec2(t12.x, t3.y), 0.0).rgb * (w12.x * w3.y);
+  float wsum = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+  return vec4(c / wsum, centre.a);
+}
+
+void ND_MAIN() {
+  ivec2 size = ivec2(pc.size & 0xFFFFu, pc.size >> 16u);
+  ivec2 p = ivec2(gl_GlobalInvocationID.xy) + ivec2(pc.origin & 0xFFFFu, pc.origin >> 16u);
+  if (any(greaterThanEqual(p, size))) {
+    return;
+  }
+  if (any(lessThan(p, ivec2(pc.win_min & 0xFFFFu, pc.win_min >> 16u))) ||
+      any(greaterThanEqual(p, ivec2(pc.win_max & 0xFFFFu, pc.win_max >> 16u)))) {
+    // GTA IV (f): not this eye's window - exactly the scene, no history.
+    vec4 s = texelFetch(xe_scene, p, 0);
+#ifdef ND_TAA_FULL_DIAG
+    g_st[7] = 1u;
+    if (!kNoHistDepth)
+#endif
+    imageStore(xe_taa_depth_out, p, vec4(0.0));
+    imageStore(xe_hist_out, p, vec4(s.rgb, 0.0));
+#ifdef ND_TAA_FULL_DIAG
+    if (kDirect) imageStore(xe_direct, p, NdDirectValue(vec4(s.rgb, (pc.flags & kAlphaBlend) != 0u ? 0.0 : s.a)));
+    if (!kNoDisplay)
+#endif
+    imageStore(xe_display, p, vec4(s.rgb, (pc.flags & kAlphaBlend) != 0u ? 0.0 : s.a));
+    return;
+  }
+#ifdef ND_TAA_FULL_DIAG
+  g_st[0] = 1u;
+#endif
+  ivec2 ds = ivec2(pc.depth_size & 0xFFFFu, pc.depth_size >> 16u);
+  vec2 depth_scale = vec2(ds) / vec2(size);
+
+  // 3x3: Gaussian current sample, YCoCg moments; cross: nearest depth (GTA IV: max inverse depth).
+  vec3 acc = vec3(0.0), mean = vec3(0.0), mean2 = vec3(0.0);
+  float w_c = 0.0;
+  for (int dy = -1; dy <= 1; ++dy) {
+    for (int dx = -1; dx <= 1; ++dx) {
+      ivec2 q = clamp(p + ivec2(dx, dy), ivec2(0), size - 1);
+      vec3 c = texelFetch(xe_scene, q, 0).rgb;
+      float w = (dx == 0 && dy == 0) ? 1.0 : ((dx == 0 || dy == 0) ? kEdge : kCorner);
+      acc += c * w;
+      vec3 y = RgbToYCoCg(c);
+      mean += y;
+      mean2 += y * y;
+      if (dx == 0 || dy == 0) {
+        ivec2 d = min(ivec2((vec2(q) + 0.5) * depth_scale), ds - 1);
+        w_c = max(w_c, pc.inv_depth_a * texelFetch(xe_depth, d, 0).r + pc.inv_depth_b);
+      }
+    }
+  }
+  vec3 cur = acc * (1.0 / (1.0 + 4.0 * kEdge + 4.0 * kCorner));
+  w_c = max(w_c, 0.0);
+#ifdef ND_TAA_FULL_DIAG
+  if (!kNoHistDepth)
+#endif
+  imageStore(xe_taa_depth_out, p, vec4(w_c, 0.0, 0.0, 0.0));
+  vec4 scene_px = texelFetch(xe_scene, p, 0);
+  vec3 scene = scene_px.rgb;
+  if ((pc.flags & kCurScene) != 0u) {
+    cur = scene;
+  }
+
+  mean *= 1.0 / 9.0;
+  mean2 *= 1.0 / 9.0;
+  vec3 box = max(pc.tune.x * sqrt(max(mean2 - mean * mean, vec3(0.0))), vec3(1.0 / 255.0));
+  vec3 hist_y = vec3(0.0);
+  vec3 hist_raw = cur;
+  float n_hist = 0.0, speed = 0.0;
+  if ((pc.flags & kReset) == 0u) {
+    vec3 dir = vec3(pc.ray.x * (float(p.x) + 0.5) + pc.ray.y, pc.ray.z * (float(p.y) + 0.5) + pc.ray.w, -1.0);
+    vec3 v = vec3(dot(pc.m0.xyz, dir), dot(pc.m1.xyz, dir), dot(pc.m2.xyz, dir)) +
+             vec3(pc.m0.w, pc.m1.w, pc.m2.w) * w_c;
+    float pz = -v.z;
+    if (pz > 1e-6) {
+      vec2 hp = vec2(pc.hist_proj.x * (v.x / pz) + pc.hist_proj.y, pc.hist_proj.z * (v.y / pz) + pc.hist_proj.w);
+      if (all(greaterThanEqual(hp, vec2(0.0))) && all(lessThanEqual(hp, vec2(size)))) {
+        vec4 h = HistoryCatmullRom(hp, 1.0 / vec2(size));
+#ifdef ND_TAA_FULL_DIAG
+        g_st[1] = 1u;
+#endif
+        hist_raw = h.rgb;
+        n_hist = h.a;
+#ifdef ND_TAA_FULL_DIAG
+        if (h.a == 0.0) g_zw[0] = 1u;  // zw a0: the centre alpha as read is 0
+#endif
+        // Disocclusion / moving objects: the point's inverse depth in the history
+        // view against the four nearest history depths; only where the point or
+        // the history is nearer than 1 / w_test (far thin poles and wires flip
+        // between their depth and the sky's: never tested).
+        float w_exp = w_c / pz;
+#ifdef ND_TAA_FULL_DIAG
+        if (pc.w_test > 0.0 && !kNoHistDepth) {
+#else
+        if (pc.w_test > 0.0) {
+#endif
+          ivec2 q0 = ivec2(floor(hp - 0.5));
+          float rmin = 1e30, rmax = 0.0;
+          for (int k = 0; k < 4; ++k) {
+            ivec2 q = clamp(q0 + ivec2(k & 1, k >> 1), ivec2(0), size - 1);
+            float r = texelFetch(xe_hist_depth, q, 0).r;
+            rmin = min(rmin, r);
+            rmax = max(rmax, r);
+          }
+          float tolerance = 0.15 * w_exp + 1e-4;
+          if (max(w_exp, rmax) > pc.w_test &&
+              (rmin > w_exp + tolerance || rmax < w_exp - tolerance)) {
+            n_hist = 0.0;
+#ifdef ND_TAA_FULL_DIAG
+            if (h.a > 0.0) g_zw[1] = 1u;  // zw occl: a weight > 0 dropped by the disocclusion test
+#endif
+          }
+        }
+        hist_y = RgbToYCoCg(h.rgb);
+        vec3 cy = RgbToYCoCg(cur);
+        vec3 lo = min(mean - box, cy), hi = max(mean + box, cy);
+        vec3 centre = 0.5 * (lo + hi), extent = 0.5 * (hi - lo);
+        vec3 offset = hist_y - centre, ratio = abs(offset / extent);
+        float ma = max(ratio.x, max(ratio.y, ratio.z));
+        if (ma > 1.0) {
+          hist_y = centre + offset / ma;
+        }
+#ifdef ND_TAA_FULL_DIAG
+        if (ma > 1.25) g_st[2] = 1u;  // (nd_taa_logic.h kNdTaaLiteClipCount, as lite_stats)
+        const float zw_pre_clip = n_hist;
+        zw_pre = n_hist;
+#endif
+        n_hist *= clamp(1.5 - 0.5 * ma, 0.0, 1.0);
+#ifdef ND_TAA_FULL_DIAG
+        if (zw_pre_clip > 0.0 && n_hist == 0.0) g_zw[2] = 1u;  // zw clip0: the clip multiply zeroed a weight > 0
+#endif
+        speed = distance(hp, vec2(p) + 0.5);
+      }
+    }
+  }
+  float n_max = mix(pc.tune.y, pc.tune.z, clamp(speed * pc.tune.w, 0.0, 1.0));
+  float n_new = min(n_hist + 1.0, n_max);
+  vec3 taa = clamp(YCoCgToRgb(mix(hist_y, RgbToYCoCg(cur), 1.0 / n_new)), 0.0, 1.0);
+  float near = smoothstep(0.8 * pc.w_near, pc.w_near, w_c);
+  float blend = clamp((n_new - 1.0) * 0.5, 0.0, 1.0) * (1.0 - near);
+#ifdef ND_TAA_FULL_DIAG
+  g_st[3] = near > 0.0 ? 1u : 0u;
+  g_st[4] = blend > 0.0 ? 1u : 0u;
+  g_st[5] = blend >= 0.9 ? 1u : 0u;
+  g_st[6] = uint(floor(n_new * 16.0 + 0.5));
+  {  // zw: the weight at n_new (any = inside and 0; h0 = 0 for any reason), n_max < 1, e0 (known 0 before the clip:
+     // no history tap, or the pre-clip weight is 0 - the tile / subgroup predicate), this pixel's 8x8 half
+    const bool zw_h0 = n_hist == 0.0;
+    const bool zw_e0 = g_st[1] == 0u || zw_pre == 0.0;
+    g_zw[3] = (g_st[1] != 0u && zw_h0) ? 1u : 0u;
+    g_zw[4] = n_max < 1.0 ? 1u : 0u;
+    g_zw[11] = zw_h0 ? 1u : 0u;
+    g_zw[12] = zw_e0 ? 1u : 0u;
+    const uint zw_t = gl_LocalInvocationID.x < 8u ? 17u : 19u;
+    g_zw[zw_t] = 1u;
+    g_zw[zw_t + 1u] = zw_e0 ? 1u : 0u;
+  }
+#endif
+  if ((pc.flags & kDebugConf) != 0u) {
+    blend = 1.0;
+  }
+  vec3 shown = taa;
+  if ((pc.flags & kDebugHistory) != 0u) {
+    shown = hist_raw;
+    blend = 1.0;
+  }
+  imageStore(xe_hist_out, p, vec4(taa, n_new * (1.0 - near)));
+#ifdef ND_TAA_FULL_DIAG
+  if (kDirect)
+    imageStore(xe_direct, p,
+               NdDirectValue(vec4(mix(scene, shown, blend), (pc.flags & kAlphaBlend) != 0u ? blend : scene_px.a)));
+  if (!kNoDisplay)
+#endif
+  imageStore(xe_display, p, vec4(mix(scene, shown, blend), (pc.flags & kAlphaBlend) != 0u ? blend : scene_px.a));
+}
+#ifdef ND_TAA_FULL_DIAG
+// The resolve of this pixel, then (kStats) the LITE lite_stats reduction: subgroupAdd per word, the elected lane
+// atomicAdds into shared memory, after a barrier ONE global atomicAdd per word per workgroup. kStats is a
+// specialization constant (uniform), and ResolvePixel's returns leave only that function: the whole workgroup reaches
+// both barriers. Zero-weight census (same frames, same reduction): the per-pixel zw words 0..4, 11, 12 and the two 8x8
+// halves' (processed, e0) sums 17..20 go through subgroupAdd + shared atomics; each real subgroup's elected lane
+// classifies its own wave (13..15: subgroupAdd of processed and of e0 - the measured wave, whatever the
+// implementation's grouping of invocations into subgroups) and ORs gl_SubgroupSize into 16; after the barrier
+// invocation 0 classifies the two 8x8 tiles and the 16x8 workgroup (nd_taa_logic.h NdTaaZwGroup) and adds words 5..10.
+// Shared memory and barriers only.
+void main() {
+  for (int k = 0; k < 8; ++k) g_st[k] = 0u;
+  for (int k = 0; k < 21; ++k) g_zw[k] = 0u;
+  if (kStats) {
+    if (gl_LocalInvocationIndex < 8u) s_st[gl_LocalInvocationIndex] = 0u;
+    if (gl_LocalInvocationIndex < 21u) s_zw[gl_LocalInvocationIndex] = 0u;
+    barrier();
+  }
+  ResolvePixel();
+  if (kStats) {
+    for (int k = 0; k < 8; ++k) {
+      const uint v = subgroupAdd(g_st[k]);
+      if (subgroupElect() && v != 0u) atomicAdd(s_st[k], v);
+    }
+    for (int k = 0; k < 21; ++k) {
+      const uint v = subgroupAdd(g_zw[k]);
+      if (subgroupElect() && v != 0u) atomicAdd(s_zw[k], v);
+    }
+    {  // this subgroup (the real wave): processed pixels, of them e0
+      const uint sg_in = subgroupAdd(g_st[0]), sg_e0 = subgroupAdd(g_zw[12]);
+      if (subgroupElect() && sg_in != 0u) {
+        atomicAdd(s_zw[13], 1u);
+        if (sg_e0 == sg_in) atomicAdd(s_zw[14], 1u);
+        if (sg_e0 != 0u) atomicAdd(s_zw[15], 1u);
+        atomicOr(s_zw[16], gl_SubgroupSize);
+      }
+    }
+    barrier();
+    if (gl_LocalInvocationIndex < 8u) {
+      const uint v = s_st[gl_LocalInvocationIndex];
+      if (v != 0u) atomicAdd(stats.v[gl_LocalInvocationIndex], v);
+    }
+    if (gl_LocalInvocationIndex < 5u || (gl_LocalInvocationIndex >= 11u && gl_LocalInvocationIndex < 16u)) {
+      const uint v = s_zw[gl_LocalInvocationIndex];
+      if (v != 0u) atomicAdd(zw.v[gl_LocalInvocationIndex], v);
+    }
+    if (gl_LocalInvocationIndex == 16u && s_zw[16] != 0u) atomicOr(zw.v[16], s_zw[16]);
+    if (gl_LocalInvocationIndex == 0u) {
+      uint t8 = 0u, t8_all = 0u, t8_any = 0u;
+      for (uint t = 0u; t < 2u; ++t) {
+        const uint in_px = s_zw[17u + 2u * t], zero_px = s_zw[18u + 2u * t];
+        if (in_px != 0u) {
+          t8 += 1u;
+          if (zero_px == in_px) t8_all += 1u;
+          if (zero_px != 0u) t8_any += 1u;
+        }
+      }
+      const uint wg_in = s_zw[17] + s_zw[19], wg_zero = s_zw[18] + s_zw[20];
+      if (t8 != 0u) {
+        atomicAdd(zw.v[5], t8);
+        if (t8_all != 0u) atomicAdd(zw.v[6], t8_all);
+        if (t8_any != 0u) atomicAdd(zw.v[7], t8_any);
+      }
+      if (wg_in != 0u) {
+        atomicAdd(zw.v[8], 1u);
+        if (wg_zero == wg_in) atomicAdd(zw.v[9], 1u);
+        if (wg_zero != 0u) atomicAdd(zw.v[10], 1u);
+      }
+    }
+  }
+}
+#endif

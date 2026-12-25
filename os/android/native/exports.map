@@ -1,0 +1,14 @@
+{
+  global:
+    JNI_OnLoad;
+    Java_io_github_gta4_quest_DriverBridge_nativeInit;
+    Java_io_github_gta4_quest_DriverBridge_nativeStatus;
+    vkGetInstanceProcAddr;
+    vkGetDeviceProcAddr;
+    vkCreateInstance;
+    vkDestroyInstance;
+    vkEnumerateInstanceVersion;
+    vkEnumerateInstanceExtensionProperties;
+    vkEnumerateInstanceLayerProperties;
+  local: *;
+};

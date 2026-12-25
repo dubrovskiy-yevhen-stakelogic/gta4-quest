@@ -1,0 +1,41 @@
+#version 450
+// TAA, optional pass after T1 (gta4_quest_taa 2): a port of an earlier port TAA SHARP pass: a light clamped 5-tap
+// sharpen of the new history (not fed back into it), blended with the scene by T1's blend factor (display alpha,
+// nd_taa_resolve.comp kAlphaBlend), so pixels showing the scene (reset, rejected, near field) stay exactly the scene.
+// The display image is read and written per pixel only.
+// GTA IV glue: the dispatch covers the eye-window rectangle (origin push); the display's alpha leaves this pass as the
+// scene's own alpha (the display is blitted back into the eye image), including where the blend is 0.
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 16, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform texture2D xe_hist;   // new history (RGBA16F)
+layout(set = 0, binding = 1) uniform texture2D xe_scene;  // the eye's composite target (pre-HUD scene)
+layout(set = 0, binding = 2, rgba16f) uniform image2D xe_display;  // rgb, a = TAA blend (nd_taa_resolve.comp)
+layout(push_constant) uniform XePush {
+  uint size;      // width | height << 16
+  float amount;   // 0.5 = light
+  uint origin;    // GTA IV: the processed rectangle's top-left (x | y << 16)
+  uint pad1;
+} pc;
+
+void main() {
+  ivec2 size = ivec2(pc.size & 0xFFFFu, pc.size >> 16u);
+  ivec2 p = ivec2(gl_GlobalInvocationID.xy) + ivec2(pc.origin & 0xFFFFu, pc.origin >> 16u);
+  if (any(greaterThanEqual(p, size))) {
+    return;
+  }
+  float blend = imageLoad(xe_display, p).a;
+  vec4 scene_px = texelFetch(xe_scene, p, 0);
+  if (blend <= 0.0) {
+    imageStore(xe_display, p, scene_px);  // already the scene (GTA IV: with the scene's alpha)
+    return;
+  }
+  vec3 c = texelFetch(xe_hist, p, 0).rgb;
+  vec3 n = texelFetch(xe_hist, ivec2(p.x, max(p.y - 1, 0)), 0).rgb;
+  vec3 s = texelFetch(xe_hist, ivec2(p.x, min(p.y + 1, size.y - 1)), 0).rgb;
+  vec3 w = texelFetch(xe_hist, ivec2(max(p.x - 1, 0), p.y), 0).rgb;
+  vec3 e = texelFetch(xe_hist, ivec2(min(p.x + 1, size.x - 1), p.y), 0).rgb;
+  vec3 lo = min(min(min(n, s), min(w, e)), c), hi = max(max(max(n, s), max(w, e)), c);
+  vec3 sharp = clamp(c + pc.amount * 0.25 * (4.0 * c - n - s - w - e), lo, hi);
+  vec3 scene = scene_px.rgb;
+  imageStore(xe_display, p, vec4(mix(scene, sharp, blend), scene_px.a));
+}

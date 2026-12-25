@@ -1,0 +1,18 @@
+#version 450
+// quest/deferred/nd_d5.inc: the device's UNORM8 decode of all 256 bytes. `lut` is a 256 x 1 R8G8B8A8_UNORM image
+// whose texel s holds the bytes (s, s, s, s), sampled with a NEAREST sampler (CLAMP_TO_EDGE, one mip) - the decode
+// a deferred light sees when it samples the packed alias 806.
+// out.v[s]       = bits of textureLod(lut, texel centre of s, 0).z  (the sampled path the lights take)
+// out.v[256 + s] = bits of texelFetch(lut, (s, 0), 0).z            (informative)
+// The host judges them against the rewrite's decode kinds (nd_d5_logic.h NdD5X6Judge).
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0) uniform sampler2D lut;
+layout(set = 0, binding = 1, std430) writeonly buffer Out { uint v[512]; } o;
+void main() {
+  const uint s = gl_GlobalInvocationID.x;
+  if (s >= 256u) return;
+  const vec4 a = textureLod(lut, vec2((float(s) + 0.5) / 256.0, 0.5), 0.0);
+  const vec4 b = texelFetch(lut, ivec2(int(s), 0), 0);
+  o.v[s] = floatBitsToUint(a.z);
+  o.v[256u + s] = floatBitsToUint(b.z);
+}

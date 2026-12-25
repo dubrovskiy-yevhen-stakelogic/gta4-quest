@@ -1,0 +1,113 @@
+#version 450
+// N2 O-MAT-img (quest/nfg/n2_cvars.inc): MAT.r (R8_UNORM, sampled through its {R,R,R,R} view) against the B channel of
+// S806 - the continuous shadow of today's 806 (the legacy P1 on every call with 806's own early-out, written in its own
+// RGBA8 scratch) - for one eye, in the window or in the periphery; the legacy check (mode 4: the real 806 vs S806, all
+// four codes); O-CLR (mode 2). One invocation per pixel of the image.
+// texelFetch of a UNORM8 texel gives code / 255 exactly for both formats; the codes are recovered with round(x * 255)
+// (injective), so equal codes <=> equal stored bytes.
+//
+// Push: rect x0 y0 x1 y1 (half-open), mode bit 0: count only pixels OUTSIDE the rect (the periphery check), else
+// inside; mode bit 1: O-CLR - u_ref's four UNORM8 codes (R | G << 8 | B << 16 | A << 24) against `vcode` (the known
+// clear V's codes; u_mat is not read); mode bit 2: the legacy check - u_mat is RGBA8 too (the real 806) and its four
+// codes are compared with u_ref's four (S806, the shadow of today's 806); width, height (the image).
+// Result (std430 uint words; the host fills 0, 1 and 7..263 with 0 and 2..6 as below first):
+//   0     pixels whose codes differ
+//   1     pixels compared
+//   2     first differing pixel (y << 16) | x (~0: none)
+//   3 4 5 6  bounding box of the differing pixels: min x, min y (~0 first), max x, max y (0 first)
+//   7     reserved
+//   8..263  histogram of the reference code s (the alias' B) over the compared pixels (the controls' vacuity)
+//
+// Build: bash quest/tools/nfg/build_n2_shaders.sh -> quest/nfg/shaders/n2_shaders_spv.h (kN2CmpSpv). Descriptor
+// sets only (no buffer_reference: the Adreno PSB phi link bug).
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D u_mat;
+layout(set = 0, binding = 1) uniform sampler2D u_ref;
+layout(set = 0, binding = 2, std430) buffer Result { uint v[264]; } u_result;
+
+layout(push_constant) uniform Push {
+  int x0;
+  int y0;
+  int x1;
+  int y1;
+  uint mode;
+  uint width;
+  uint height;
+  uint vcode;
+} pc;
+
+shared uint s_diff;
+shared uint s_count;
+shared uint s_first;
+shared uint s_box[4];
+shared uint s_hist[256];
+
+void main() {
+  const uint li = gl_LocalInvocationIndex;
+  if (li == 0u) {
+    s_diff = 0u;
+    s_count = 0u;
+    s_first = 0xFFFFFFFFu;
+    s_box[0] = 0xFFFFFFFFu;
+    s_box[1] = 0xFFFFFFFFu;
+    s_box[2] = 0u;
+    s_box[3] = 0u;
+  }
+  for (uint k = li; k < 256u; k += 64u) s_hist[k] = 0u;
+  memoryBarrierShared();
+  barrier();
+
+  const uvec2 p = gl_GlobalInvocationID.xy;
+  if (p.x < pc.width && p.y < pc.height) {
+    const ivec2 c = ivec2(p);
+    const bool inside = c.x >= pc.x0 && c.y >= pc.y0 && c.x < pc.x1 && c.y < pc.y1;
+    const bool take = (pc.mode & 1u) != 0u ? !inside : inside;
+    if (take) {
+      const vec4 r = texelFetch(u_ref, c, 0);
+      const uint b = uint(round(clamp(r.b, 0.0, 1.0) * 255.0));
+      uint a;
+      uint want;
+      if ((pc.mode & 2u) != 0u) {
+        const uvec4 q = uvec4(round(clamp(r, vec4(0.0), vec4(1.0)) * 255.0));
+        a = q.r | (q.g << 8) | (q.b << 16) | (q.a << 24);
+        want = pc.vcode;
+      } else if ((pc.mode & 4u) != 0u) {
+        const uvec4 q = uvec4(round(clamp(r, vec4(0.0), vec4(1.0)) * 255.0));
+        const uvec4 m = uvec4(round(clamp(texelFetch(u_mat, c, 0), vec4(0.0), vec4(1.0)) * 255.0));
+        a = m.r | (m.g << 8) | (m.b << 16) | (m.a << 24);
+        want = q.r | (q.g << 8) | (q.b << 16) | (q.a << 24);
+      } else {
+        a = uint(round(clamp(texelFetch(u_mat, c, 0).r, 0.0, 1.0) * 255.0));
+        want = b;
+      }
+      atomicAdd(s_count, 1u);
+      atomicAdd(s_hist[b & 255u], 1u);
+      if (a != want) {
+        atomicAdd(s_diff, 1u);
+        atomicMin(s_first, (p.y << 16) | p.x);
+        atomicMin(s_box[0], p.x);
+        atomicMin(s_box[1], p.y);
+        atomicMax(s_box[2], p.x);
+        atomicMax(s_box[3], p.y);
+      }
+    }
+  }
+
+  memoryBarrierShared();
+  barrier();
+  for (uint k = li; k < 256u; k += 64u)
+    if (s_hist[k] != 0u) atomicAdd(u_result.v[8u + k], s_hist[k]);
+  if (li == 0u) {
+    if (s_count != 0u) atomicAdd(u_result.v[1], s_count);
+    if (s_diff != 0u) {
+      atomicAdd(u_result.v[0], s_diff);
+      atomicMin(u_result.v[2], s_first);
+      atomicMin(u_result.v[3], s_box[0]);
+      atomicMin(u_result.v[4], s_box[1]);
+      atomicMax(u_result.v[5], s_box[2]);
+      atomicMax(u_result.v[6], s_box[3]);
+    }
+  }
+}

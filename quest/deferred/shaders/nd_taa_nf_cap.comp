@@ -1,0 +1,296 @@
+#version 450
+// TAA non-finite capture (gta4_quest_taa_nf bit 2). DIAGNOSTICS: reads the inputs and the outputs of the REAL FULL
+// resolve of one eye right after it ran (before the history transition, the sharpen pass and the display -> target
+// blit) and writes only its own words; the picture is unchanged. Question it answers: on a frame whose A output holds
+// NaN / +Inf / -Inf, did the input already hold it (the scene = the composite target, the eye depth, the previous
+// history) or did TAA make it from finite inputs?
+//
+// Bindings (nd_taa_nf.inc TaaNfAtResolve writes them from the very views the resolve was given this frame):
+//   0 the eye depth (sampled)  1 the scene = composite target (sampled; RGBA8 under N1 TAIL, else RGBA16F)
+//   2 the previous history RGBA16F (the read slot)  3 its inverse depth R32F (the read slot)
+//   4 the new history RGBA16F  5 the new history depth R32F  6 the display RGBA16F (storage, GENERAL, read only)
+//   7 this (slot, eye)'s words
+// Push: the resolve's own 136-byte push block of this eye (flags incl. the variant flags) + 16 bytes.
+// Mode 0 (scan, one invocation per texel of the dispatch extent, 16 x 8 groups): per plane / kind / region counts and,
+// for every texel with a non-finite OUTPUT, its class (by the inputs the resolve reads for that texel):
+//   0 scene: the scene 3x3 (RGB) or the centre's alpha is non-finite (the composite / upstream wrote it)
+//   1 depth: a cross depth tap or its inverse depth (a * D + b) is non-finite
+//   2 hist:  the 4x4 Catmull-Rom footprint of the previous history at the reprojected position, or the 2x2 history
+//            depth taps of the disocclusion test, is non-finite (needs a history: no reset, pz > 1e-6, inside)
+//   3 made:  every one of those inputs is finite - TAA itself made it (finite input -> non-finite output)
+// Mode 1 (dump, one invocation): the target texel = the first (row-major) of class made, else scene, else hist, else
+// depth; its raw float32 bits: scene 5x5 RGBA, depth 3x3 at the mapped coordinate, w_c / pz / hp, the history 4x4
+// RGBA footprint and 2x2 depth taps, the three outputs at the texel. Classification is by BITS (exponent all ones;
+// mantissa != 0 -> NaN, else the sign) - no isnan / isinf.
+// The reprojection repeats nd_taa_resolve.comp's expressions; the footprint is the 4x4 superset of the bilinear taps.
+// Word layout: nd_taa_nf_logic.h kNdTaaNfW* (the host zeroes the counters and sets the first-texel words to ~0).
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 16, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform texture2D xe_depth;
+layout(set = 0, binding = 1) uniform texture2D xe_scene;
+layout(set = 0, binding = 2) uniform texture2D xe_hist;
+layout(set = 0, binding = 3) uniform texture2D xe_hist_depth;
+layout(set = 0, binding = 4, rgba16f) uniform readonly image2D xe_hist_out;
+layout(set = 0, binding = 5, r32f) uniform readonly image2D xe_depth_out;
+layout(set = 0, binding = 6, rgba16f) uniform readonly image2D xe_display;
+layout(set = 0, binding = 7, std430) buffer Words { uint w[]; } b;
+
+layout(push_constant) uniform XePush {
+  vec4 ray;
+  vec4 hist_proj;
+  vec4 m0;
+  vec4 m1;
+  vec4 m2;
+  vec4 tune;
+  float inv_depth_a;
+  float inv_depth_b;
+  uint size;
+  uint depth_size;
+  uint flags;
+  uint origin;
+  float w_near;
+  float w_test;
+  uint win_min;
+  uint win_max;
+  // nd_taa_nf.inc
+  uint ext_origin;  // the scanned extent's top-left (x | y << 16)
+  uint ext_size;    // its width | height << 16
+  uint mode;        // 0 scan, 1 dump
+  uint pad;
+} pc;
+
+const uint kReset = 1u;
+// nd_taa_nf_logic.h (kept in step by tests/nd_taa_nf_gpu.cpp: every counter / offset checked on GPU)
+const uint kWMagic = 0u, kWTarget = 1u, kWClass = 2u, kWBits = 3u;
+const uint kWFirst = 4u;     // 4 classes
+const uint kWPlanes = 16u;   // (plane * 3 + kind - 1) * 2 + region, 12 planes
+const uint kWClassN = 88u;   // class * 2 + region
+const uint kWDump = 128u;
+const uint kMagicScan = 0x7A4E0001u, kMagicDump = 0x7A4E0D01u;
+const uint kNone = 0xFFFFFFFFu;
+
+// 0 finite, 1 NaN, 2 +Inf, 3 -Inf
+uint Kind1(float v) {
+  const uint u = floatBitsToUint(v);
+  if ((u & 0x7F800000u) != 0x7F800000u) return 0u;
+  if ((u & 0x007FFFFFu) != 0u) return 1u;
+  return (u & 0x80000000u) != 0u ? 3u : 2u;
+}
+// the worst kind of the first n components: NaN > +Inf > -Inf
+uint Worst(uint a, uint b) {
+  if (a == 1u || b == 1u) return 1u;
+  if (a == 2u || b == 2u) return 2u;
+  return max(a, b);
+}
+uint KindN(vec4 v, uint n) {
+  uint k = Kind1(v.x);
+  if (n > 1u) k = Worst(k, Worst(Kind1(v.y), Kind1(v.z)));
+  if (n > 3u) k = Worst(k, Kind1(v.w));
+  return k;
+}
+
+ivec2 Size() { return ivec2(pc.size & 0xFFFFu, pc.size >> 16u); }
+ivec2 DepthSize() { return ivec2(pc.depth_size & 0xFFFFu, pc.depth_size >> 16u); }
+ivec2 DepthCoord(ivec2 q) {
+  const ivec2 ds = DepthSize();
+  return min(ivec2((vec2(q) + 0.5) * (vec2(ds) / vec2(Size()))), ds - 1);
+}
+bool Own(ivec2 p) {
+  return all(greaterThanEqual(p, ivec2(pc.win_min & 0xFFFFu, pc.win_min >> 16u))) &&
+         all(lessThan(p, ivec2(pc.win_max & 0xFFFFu, pc.win_max >> 16u)));
+}
+
+// What the resolve reads for texel p (the full path; the cheap path outside the own window reads the scene only).
+struct Inputs {
+  uint scene;   // worst kind over the 3x3 RGB and the centre alpha
+  uint depth;   // worst kind over the cross's raw depth and its inverse depth
+  uint hist;    // worst kind over the 4x4 history RGBA footprint
+  uint hdepth;  // worst kind over the 2x2 history depth taps
+  bool tapped;  // a history position was taken (no reset, pz > 1e-6, inside the image)
+  float w_c, pz;
+  vec2 hp;
+  ivec2 q0;     // floor(hp - 0.5): the disocclusion taps' origin; the footprint is q0 - 1 .. q0 + 2
+};
+
+Inputs Read(ivec2 p, bool own) {
+  Inputs r;
+  const ivec2 size = Size();
+  r.scene = KindN(texelFetch(xe_scene, p, 0), 4u);
+  r.depth = 0u;
+  r.hist = 0u;
+  r.hdepth = 0u;
+  r.tapped = false;
+  r.w_c = 0.0;
+  r.pz = 0.0;
+  r.hp = vec2(0.0);
+  r.q0 = ivec2(0);
+  if (!own) return r;  // (the cheap path: display = scene, history = (scene.rgb, 0), depth 0)
+  float w_c = 0.0;
+  for (int dy = -1; dy <= 1; ++dy) {
+    for (int dx = -1; dx <= 1; ++dx) {
+      const ivec2 q = clamp(p + ivec2(dx, dy), ivec2(0), size - 1);
+      r.scene = Worst(r.scene, KindN(texelFetch(xe_scene, q, 0), 3u));
+      if (dx == 0 || dy == 0) {
+        const float d = texelFetch(xe_depth, DepthCoord(q), 0).r;
+        const float inv = pc.inv_depth_a * d + pc.inv_depth_b;
+        r.depth = Worst(r.depth, Worst(Kind1(d), Kind1(inv)));
+        w_c = max(w_c, inv);
+      }
+    }
+  }
+  w_c = max(w_c, 0.0);
+  r.w_c = w_c;
+  if ((pc.flags & kReset) == 0u) {
+    const vec3 dir = vec3(pc.ray.x * (float(p.x) + 0.5) + pc.ray.y, pc.ray.z * (float(p.y) + 0.5) + pc.ray.w, -1.0);
+    const vec3 v = vec3(dot(pc.m0.xyz, dir), dot(pc.m1.xyz, dir), dot(pc.m2.xyz, dir)) +
+                   vec3(pc.m0.w, pc.m1.w, pc.m2.w) * w_c;
+    r.pz = -v.z;
+    if (r.pz > 1e-6) {
+      r.hp = vec2(pc.hist_proj.x * (v.x / r.pz) + pc.hist_proj.y, pc.hist_proj.z * (v.y / r.pz) + pc.hist_proj.w);
+      if (all(greaterThanEqual(r.hp, vec2(0.0))) && all(lessThanEqual(r.hp, vec2(size)))) {
+        r.tapped = true;
+        r.q0 = ivec2(floor(r.hp - 0.5));
+        for (int k = 0; k < 16; ++k) {
+          const ivec2 q = clamp(r.q0 + ivec2((k & 3) - 1, (k >> 2) - 1), ivec2(0), size - 1);
+          r.hist = Worst(r.hist, KindN(texelFetch(xe_hist, q, 0), 4u));
+        }
+        for (int k = 0; k < 4; ++k) {
+          const ivec2 q = clamp(r.q0 + ivec2(k & 1, k >> 1), ivec2(0), size - 1);
+          r.hdepth = Worst(r.hdepth, Kind1(texelFetch(xe_hist_depth, q, 0).r));
+        }
+      }
+    }
+  }
+  return r;
+}
+
+uint ClassOf(Inputs r) {
+  if (r.scene != 0u) return 0u;
+  if (r.depth != 0u) return 1u;
+  if (r.hist != 0u || r.hdepth != 0u) return 2u;
+  return 3u;
+}
+
+void Count(uint plane, uint kind, uint region) {
+  if (kind != 0u) atomicAdd(b.w[kWPlanes + (plane * 3u + kind - 1u) * 2u + region], 1u);
+}
+
+void Scan() {
+  const ivec2 e0 = ivec2(pc.ext_origin & 0xFFFFu, pc.ext_origin >> 16u);
+  const ivec2 ext = ivec2(pc.ext_size & 0xFFFFu, pc.ext_size >> 16u);
+  if (gl_GlobalInvocationID.x == 0u && gl_GlobalInvocationID.y == 0u) b.w[kWMagic] = kMagicScan;
+  if (any(greaterThanEqual(ivec2(gl_GlobalInvocationID.xy), ext))) return;
+  const ivec2 p = e0 + ivec2(gl_GlobalInvocationID.xy);
+  if (any(greaterThanEqual(p, Size()))) return;
+  const bool own = Own(p);
+  const uint region = own ? 0u : 1u;
+  // inputs at the texel itself (the history planes at the SAME coordinate: are there non-finite texels at all)
+  const vec4 s = texelFetch(xe_scene, p, 0);
+  Count(0u, KindN(s, 3u), region);
+  Count(1u, Kind1(s.w), region);
+  const float d = texelFetch(xe_depth, DepthCoord(p), 0).r;
+  Count(2u, Kind1(d), region);
+  Count(3u, Kind1(pc.inv_depth_a * d + pc.inv_depth_b), region);
+  const vec4 hr = texelFetch(xe_hist, p, 0);
+  Count(4u, KindN(hr, 3u), region);
+  Count(5u, Kind1(hr.w), region);
+  Count(6u, Kind1(texelFetch(xe_hist_depth, p, 0).r), region);
+  // the outputs
+  const vec4 disp = imageLoad(xe_display, p);
+  const vec4 ho = imageLoad(xe_hist_out, p);
+  const float zo = imageLoad(xe_depth_out, p).r;
+  const uint kd = KindN(disp, 3u), kda = Kind1(disp.w), kh = KindN(ho, 3u), kha = Kind1(ho.w), kz = Kind1(zo);
+  Count(7u, kd, region);
+  Count(8u, kda, region);
+  Count(9u, kh, region);
+  Count(10u, kha, region);
+  Count(11u, kz, region);
+  if ((kd | kda | kh | kha | kz) == 0u) return;
+  const uint c = ClassOf(Read(p, own));
+  atomicAdd(b.w[kWClassN + c * 2u + region], 1u);
+  atomicMin(b.w[kWFirst + c], uint(p.x) | (uint(p.y) << 16u));
+}
+
+uint Bits(float v) { return floatBitsToUint(v); }
+void Put4(uint at, vec4 v) {
+  b.w[at] = Bits(v.x);
+  b.w[at + 1u] = Bits(v.y);
+  b.w[at + 2u] = Bits(v.z);
+  b.w[at + 3u] = Bits(v.w);
+}
+
+void Dump() {
+  const uint order[4] = uint[4](3u, 0u, 2u, 1u);  // made, scene, hist, depth
+  uint target = kNone, cls = kNone;
+  for (uint i = 0u; i < 4u; ++i) {
+    const uint f = b.w[kWFirst + order[i]];
+    if (f != kNone) {
+      target = f;
+      cls = order[i];
+      break;
+    }
+  }
+  b.w[kWTarget] = target;
+  b.w[kWClass] = cls;
+  if (target == kNone) {
+    b.w[kWMagic] = kMagicDump;
+    return;
+  }
+  const ivec2 size = Size();
+  const ivec2 p = ivec2(target & 0xFFFFu, target >> 16u);
+  const bool own = Own(p);
+  const Inputs r = Read(p, own);
+  const vec4 sc = texelFetch(xe_scene, p, 0);
+  uint bits = 0u;
+  if (KindN(sc, 4u) != 0u) bits |= 1u;
+  if (r.scene != 0u) bits |= 2u;
+  if (r.depth != 0u) bits |= 4u;
+  if (r.hist != 0u) bits |= 8u;
+  if (r.hdepth != 0u) bits |= 16u;
+  if ((pc.flags & kReset) != 0u) bits |= 32u;
+  if (r.tapped) bits |= 64u;
+  if (own) bits |= 128u;
+  b.w[kWBits] = bits;
+  uint at = kWDump;
+  const ivec2 dc = DepthCoord(p);
+  b.w[at++] = uint(dc.x) | (uint(dc.y) << 16u);
+  b.w[at++] = Bits(r.w_c);
+  b.w[at++] = Bits(r.pz);
+  b.w[at++] = Bits(r.hp.x);
+  b.w[at++] = Bits(r.hp.y);
+  b.w[at++] = uint(r.q0.x - 1 + 0x8000) | (uint(r.q0.y - 1 + 0x8000) << 16u);  // footprint origin, biased
+  at = kWDump + 8u;
+  for (int k = 0; k < 25; ++k) {  // scene 5x5 RGBA (clamped to the image), row-major from (-2, -2)
+    const ivec2 q = clamp(p + ivec2(k % 5 - 2, k / 5 - 2), ivec2(0), size - 1);
+    Put4(at, texelFetch(xe_scene, q, 0));
+    at += 4u;
+  }
+  for (int k = 0; k < 9; ++k) {  // depth 3x3 around the mapped centre (raw)
+    const ivec2 q = clamp(dc + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), DepthSize() - 1);
+    b.w[at++] = Bits(texelFetch(xe_depth, q, 0).r);
+  }
+  const ivec2 f0 = r.tapped ? r.q0 - 1 : p - 1;  // (no history tap: the 4x4 around the texel itself)
+  for (int k = 0; k < 16; ++k) {  // previous history 4x4 RGBA, row-major
+    const ivec2 q = clamp(f0 + ivec2(k & 3, k >> 2), ivec2(0), size - 1);
+    Put4(at, texelFetch(xe_hist, q, 0));
+    at += 4u;
+  }
+  for (int k = 0; k < 4; ++k) {  // previous history depth 2x2 at q0 (the disocclusion taps)
+    const ivec2 q = clamp(f0 + 1 + ivec2(k & 1, k >> 1), ivec2(0), size - 1);
+    b.w[at++] = Bits(texelFetch(xe_hist_depth, q, 0).r);
+  }
+  Put4(at, imageLoad(xe_display, p));
+  at += 4u;
+  Put4(at, imageLoad(xe_hist_out, p));
+  at += 4u;
+  b.w[at++] = Bits(imageLoad(xe_depth_out, p).r);
+  b.w[kWMagic] = kMagicDump;
+}
+
+void main() {
+  if (pc.mode == 0u) {
+    Scan();
+  } else if (gl_GlobalInvocationID.x == 0u && gl_GlobalInvocationID.y == 0u) {
+    Dump();
+  }
+}

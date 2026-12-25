@@ -1,0 +1,73 @@
+#version 450
+// Section 13.A: the S8 probe's compute part (nd_taa_full_v_logic.h "the S8 probe"). One texel per invocation of a 512 x
+// 512 grid, value i = channel i % 4 of texel i / 4 (the host's NdTaaS8ProbeValue, uploaded as fp32 bits in binding 0):
+//   kMode 0  (phase 1 (b)) imageStore of the four values into the RGBA16F image (binding 1): the device's own fp32 ->
+//            half store rounding R, read back raw; the same image is then blitted into an RGBA8 image (today's chain);
+//   kMode 1  (phase 2) S8Store of the four values into the RGBA8 image (binding 2): the S8 module's conversion with the
+//            launch's rule (spec 7 / 8; binding 3 the table), then copied raw / blitted same-format by the host.
+// S8HalfBits / S8Unorm / S8Store are the text of nd_taa_full_v.comp's ND_TAA_V_S8 block (the PC GPU test runs both).
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0, std430) readonly buffer Values { uint v[]; } vals;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D h16;
+layout(set = 0, binding = 2, rgba8) uniform writeonly image2D xe_display;
+layout(set = 0, binding = 3, std430) readonly buffer S8Lut { uint lut[]; } s8_lut;
+
+layout(constant_id = 0) const uint kMode = 0u;
+layout(constant_id = 6) const bool kNeg2 = false;
+layout(constant_id = 7) const uint kS8Half = 0u;
+layout(constant_id = 8) const uint kS8Unorm = 0u;
+
+uint S8HalfBits(uint u, uint rule) {
+  const uint sign = (u >> 16u) & 0x8000u;
+  const uint a = u & 0x7FFFFFFFu;
+  if (a > 0x7F800000u) return sign | 0x7E00u | ((a >> 13u) & 0x3FFu);
+  if (a == 0x7F800000u) return sign | 0x7C00u;
+  const int e = int(a >> 23u) - 112;
+  if (e >= 31) return sign | (rule == 0u ? 0x7BFFu : 0x7C00u);
+  uint q, r, hf;
+  if (e <= 0) {
+    const uint shift = uint(14 - e);
+    if (shift > 24u) return sign;
+    const uint m = (a & 0x7FFFFFu) | (a >= 0x00800000u ? 0x800000u : 0u);
+    q = m >> shift;
+    r = m & ((1u << shift) - 1u);
+    hf = 1u << (shift - 1u);
+  } else {
+    q = (uint(e) << 10u) | ((a >> 13u) & 0x3FFu);
+    r = a & 0x1FFFu;
+    hf = 0x1000u;
+  }
+  if (rule == 1u) {
+    if (r > hf || (r == hf && (q & 1u) != 0u)) q += 1u;
+  } else if (rule == 2u) {
+    if (r >= hf) q += 1u;
+  }
+  return sign | q;
+}
+uint S8Unorm(uint h) {
+  if (kS8Unorm == 3u) return (s8_lut.lut[h >> 2u] >> ((h & 3u) * 8u)) & 0xFFu;
+  if ((h & 0x8000u) != 0u || (h & 0x7FFFu) > 0x7C00u) return 0u;
+  precise float v = min(unpackHalf2x16(h).x, 1.0);
+  if (kS8Unorm == 1u) return uint(floor(v * 255.0));
+  if (kS8Unorm == 2u) return min(uint(floor(v * 256.0)), 255u);
+  return uint(floor(v * 255.0 + 0.5));
+}
+vec4 S8Store(vec4 c) {
+  const uint rule = kNeg2 ? (kS8Half == 0u ? 1u : 0u) : kS8Half;
+  const uvec4 u = floatBitsToUint(c);
+  const uvec4 k = uvec4(S8Unorm(S8HalfBits(u.x, rule)), S8Unorm(S8HalfBits(u.y, rule)), S8Unorm(S8HalfBits(u.z, rule)),
+                        S8Unorm(S8HalfBits(u.w, rule)));
+  return (vec4(k) + 0.25) * (1.0 / 255.0);
+}
+
+void main() {
+  const ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+  if (any(greaterThanEqual(p, ivec2(512)))) return;
+  const uint i = (uint(p.y) * 512u + uint(p.x)) * 4u;
+  const vec4 x = uintBitsToFloat(uvec4(vals.v[i], vals.v[i + 1u], vals.v[i + 2u], vals.v[i + 3u]));
+  if (kMode == 0u) {
+    imageStore(h16, p, x);
+  } else {
+    imageStore(xe_display, p, S8Store(x));
+  }
+}

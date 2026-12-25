@@ -1,0 +1,90 @@
+#version 450
+// O-FULL oracle: on a sampled FULL frame the reference (today's module, nd_taa_spv.h kNdTaaResolveCsSpv) wrote the
+// real display / history / history depth of one eye and the variant (nd_taa_full_v.comp, or today's module again for
+// the self-check) wrote the same three planes into the shadow set from the same inputs. This pass compares them
+// texel by texel on the GPU (no image ever goes to the CPU) over the processed rectangle of that eye, inside the
+// eye's own window and, separately, in the other eye's strip.
+//
+// Equality is BITWISE: imageLoad of RGBA16F returns the half value widened to float (exact, injective), of R32F the
+// stored float, so equal float bits <=> equal stored bits (+0 / -0 and NaN payloads count as different).
+//
+// Result (std430 uint words of this slot / eye, zeroed by the host before the frame; nd_taa_logic.h kNdTaaOw*):
+//   0..2   differing texels inside the own window: display, history, history depth
+//   3..5   the same in the other eye's strip (the rest of the rectangle)
+//   6..8   own window: the largest |reference - variant| over the channels, as float bits (+inf bits for NaN / inf)
+//   9..11  the same in the strip
+//   12 13  texels compared: own window, strip
+//   14     the first differing texel of the own window (row-major) as ~((y << 16) | x) (atomicMax: 0 = none)
+//   15     0x0FAC1E: the pass ran (written by the first workgroup)
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0, rgba16f) uniform readonly image2D ref_disp;
+layout(set = 0, binding = 1, rgba16f) uniform readonly image2D ref_hist;
+layout(set = 0, binding = 2, r32f) uniform readonly image2D ref_hdepth;
+layout(set = 0, binding = 3, rgba16f) uniform readonly image2D var_disp;
+layout(set = 0, binding = 4, rgba16f) uniform readonly image2D var_hist;
+layout(set = 0, binding = 5, r32f) uniform readonly image2D var_hdepth;
+layout(set = 0, binding = 6, std430) buffer Result { uint v[16]; } res;
+
+layout(push_constant) uniform Push {
+  uint origin;   // the rectangle's top-left x | y << 16
+  uint extent;   // its width | height << 16
+  uint win_min;  // this eye's own window (x | y << 16), inclusive
+  uint win_max;  // exclusive
+} pc;
+
+shared uint s_w[15];
+
+uint MaxBits(vec4 a, vec4 b) {
+  vec4 d = abs(a - b);
+  float m = max(max(d.x, d.y), max(d.z, d.w));
+  if (any(isnan(d)) || any(isinf(d))) return 0x7F800000u;
+  return floatBitsToUint(m);
+}
+
+void main() {
+  const uint li = gl_LocalInvocationIndex;
+  if (li < 15u) s_w[li] = 0u;
+  memoryBarrierShared();
+  barrier();
+
+  const uvec2 ext = uvec2(pc.extent & 0xFFFFu, pc.extent >> 16u);
+  if (all(lessThan(gl_GlobalInvocationID.xy, ext))) {
+    const ivec2 p = ivec2(gl_GlobalInvocationID.xy) + ivec2(pc.origin & 0xFFFFu, pc.origin >> 16u);
+    const bool own = all(greaterThanEqual(p, ivec2(pc.win_min & 0xFFFFu, pc.win_min >> 16u))) &&
+                     all(lessThan(p, ivec2(pc.win_max & 0xFFFFu, pc.win_max >> 16u)));
+    const uint base = own ? 0u : 3u;
+    const vec4 a0 = imageLoad(ref_disp, p), b0 = imageLoad(var_disp, p);
+    const vec4 a1 = imageLoad(ref_hist, p), b1 = imageLoad(var_hist, p);
+    const vec4 a2 = vec4(imageLoad(ref_hdepth, p).r, 0.0, 0.0, 0.0), b2 = vec4(imageLoad(var_hdepth, p).r, 0.0, 0.0, 0.0);
+    const bool d0 = any(notEqual(floatBitsToUint(a0), floatBitsToUint(b0)));
+    const bool d1 = any(notEqual(floatBitsToUint(a1), floatBitsToUint(b1)));
+    const bool d2 = floatBitsToUint(a2.x) != floatBitsToUint(b2.x);
+    if (d0) {
+      atomicAdd(s_w[base + 0u], 1u);
+      atomicMax(s_w[base + 6u], MaxBits(a0, b0));
+    }
+    if (d1) {
+      atomicAdd(s_w[base + 1u], 1u);
+      atomicMax(s_w[base + 7u], MaxBits(a1, b1));
+    }
+    if (d2) {
+      atomicAdd(s_w[base + 2u], 1u);
+      atomicMax(s_w[base + 8u], MaxBits(a2, b2));
+    }
+    atomicAdd(s_w[own ? 12u : 13u], 1u);
+    if (own && (d0 || d1 || d2)) atomicMax(s_w[14], ~((uint(p.y) << 16) | uint(p.x)));
+  }
+  memoryBarrierShared();
+  barrier();
+  if (li < 15u) {
+    const uint w = s_w[li];
+    if (w != 0u) {
+      if ((li >= 6u && li < 12u) || li == 14u)
+        atomicMax(res.v[li], w);
+      else
+        atomicAdd(res.v[li], w);
+    }
+  }
+  if (li == 0u && gl_WorkGroupID.x == 0u && gl_WorkGroupID.y == 0u) res.v[15] = 0x0FAC1Eu;
+}

@@ -1,0 +1,11 @@
+# First start: the VR menu writes its own copy to files/vr_settings.txt. Option index per menu key; keys that are
+# missing here use the menu's defaults.
+rdr1_defaults=1
+# 72 Hz with Application SpaceWarp, the game renders 36 pairs a second.
+spacewarp=2
+lum_every=2
+sun_age=1
+small_objects=4
+tex_detail=0
+camera_mode=1
+traffic_dir=1

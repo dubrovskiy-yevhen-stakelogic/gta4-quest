@@ -1,0 +1,68 @@
+#version 450
+// Section 13.A O-TGT: on an oracle frame of an S8 key (gta4_quest_ taa_full_v bit 512) the REAL images got today's
+// module, the RGBA16F display and today's display -> eye-target blit; the S8 key ran from the same inputs into the
+// shadow set, its display codes into a 2-layer RGBA8 STORAGE shadow image. This pass compares the eye target (after the
+// blit; SHADER_READ_ONLY) with that layer texel by texel over the rectangle (the blit's area), all four channels as
+// integer codes, inside the eye's own window and in the strip.
+//
+// Codes: the target is R8G8B8A8_UNORM (the S8 rule refuses every other format): a sampled texel k reads k / 255 as a
+// float, so round(v * 255) = k exactly (|v * 255 - k| < 1e-4); the shadow image's imageLoad the same.
+//
+// Result (std430 uint words of this slot / eye, zeroed by the host; nd_taa_full_v_logic.h kNdTaaTw*):
+//   0 1  differing texels (any channel): own window, strip
+//   2    the largest |code difference| of any channel
+//   3 4  texels compared: own window, strip
+//   5    the first differing own texel (row-major) as ~((y << 16) | x) (atomicMax: 0 = none)
+//   6    0x07A6E7: the pass ran (written by the first workgroup)
+//   7    differing channels (both regions)
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform texture2D xe_target;              // the eye target (or its twin), RGBA8 UNORM
+layout(set = 0, binding = 1, rgba8) uniform readonly image2D s8_shadow;  // the S8 shadow run's layer of this eye
+layout(set = 0, binding = 2, std430) buffer Result { uint v[8]; } res;
+
+layout(push_constant) uniform Push {
+  uint origin;   // the rectangle's top-left x | y << 16
+  uint extent;   // its width | height << 16
+  uint win_min;  // this eye's own window (x | y << 16), inclusive
+  uint win_max;  // exclusive
+} pc;
+
+shared uint s_w[8];
+
+void main() {
+  const uint li = gl_LocalInvocationIndex;
+  if (li < 8u) s_w[li] = 0u;
+  memoryBarrierShared();
+  barrier();
+
+  const uvec2 ext = uvec2(pc.extent & 0xFFFFu, pc.extent >> 16u);
+  if (all(lessThan(gl_GlobalInvocationID.xy, ext))) {
+    const ivec2 p = ivec2(gl_GlobalInvocationID.xy) + ivec2(pc.origin & 0xFFFFu, pc.origin >> 16u);
+    const bool own = all(greaterThanEqual(p, ivec2(pc.win_min & 0xFFFFu, pc.win_min >> 16u))) &&
+                     all(lessThan(p, ivec2(pc.win_max & 0xFFFFu, pc.win_max >> 16u)));
+    const uvec4 a = uvec4(round(texelFetch(xe_target, p, 0) * 255.0));
+    const uvec4 b = uvec4(round(imageLoad(s8_shadow, p) * 255.0));
+    const bvec4 ne = notEqual(a, b);
+    atomicAdd(s_w[own ? 3u : 4u], 1u);
+    if (any(ne)) {
+      const uvec4 d = max(a, b) - min(a, b);
+      atomicAdd(s_w[own ? 0u : 1u], 1u);
+      atomicMax(s_w[2], max(max(d.x, d.y), max(d.z, d.w)));
+      atomicAdd(s_w[7], uint(ne.x) + uint(ne.y) + uint(ne.z) + uint(ne.w));
+      if (own) atomicMax(s_w[5], ~((uint(p.y) << 16) | uint(p.x)));
+    }
+  }
+  memoryBarrierShared();
+  barrier();
+  if (li < 8u && li != 6u) {
+    const uint w = s_w[li];
+    if (w != 0u) {
+      if (li == 2u || li == 5u)
+        atomicMax(res.v[li], w);
+      else
+        atomicAdd(res.v[li], w);
+    }
+  }
+  if (li == 0u && gl_WorkGroupID.x == 0u && gl_WorkGroupID.y == 0u) res.v[6] = 0x07A6E7u;
+}

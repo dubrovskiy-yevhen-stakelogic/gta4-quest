@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The renderer is Vulkan only; there is no GLES path to fall back to. -->
+    <uses-feature
+        android:name="android.hardware.vulkan.version"
+        android:version="0x00402000"
+        android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- An OpenXR app that needs neither a room boundary nor
+         6DoF tracking (the theater screen works in 3DoF too). -->
+    <uses-feature android:name="android.hardware.vr.headtracking" android:version="1" android:required="false" />
+    <uses-feature android:name="com.oculus.feature.BOUNDARYLESS_APP" android:required="true" />
+    <uses-permission android:name="org.khronos.openxr.permission.OPENXR" />
+    <uses-permission android:name="org.khronos.openxr.permission.OPENXR_SYSTEM" />
+    <queries>
+        <provider android:authorities="org.khronos.openxr.runtime_broker;org.khronos.openxr.system_runtime_broker" />
+        <intent><action android:name="org.khronos.openxr.OpenXRRuntimeService" /></intent>
+        <intent><action android:name="org.khronos.openxr.OpenXRApiLayerService" /></intent>
+    </queries>
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/AppTheme.Fullscreen"
+        android:allowBackup="false"
+        android:appCategory="game"
+        android:isGame="true"
+        android:largeHeap="true"
+        android:hardwareAccelerated="true"
+        android:usesCleartextTraffic="false">
+
+        <meta-data android:name="com.oculus.vr.focusaware" android:value="true" />
+        <meta-data android:name="com.oculus.supportedDevices" android:value="quest3|quest3s" />
+
+        <!-- Lets `adb shell simpleperf` sample this process. -->
+        <profileable android:shell="true" />
+
+        <!-- Android's PERFORMANCE and BATTERY game modes (Android 13+), so the
+             system and device makers' game tools treat this as a game; some
+             cap the clocks of an app they do not know as one. -->
+        <meta-data
+            android:name="android.game_mode_config"
+            android:resource="@xml/game_mode_config" />
+
+        <!-- First-run file import, followed by OpenXR in :game. -->
+        <activity
+            android:name=".LauncherActivity"
+            android:exported="true"
+            android:theme="@style/LauncherTheme"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- singleTask: relaunching over a live session would abandon the
+             SurfaceView the running SDL thread still holds. The game runs in
+             its own process so every Play starts it with the chosen driver
+             (the driver proxy is set up once per process). -->
+        <activity
+            android:name=".QuestActivity"
+            android:exported="false"
+            android:process=":game"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="false"
+            android:preferMinimalPostProcessing="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale">
+            <meta-data
+                android:name="SDL_ENV.SDL_ORIENTATIONS"
+                android:value="LandscapeLeft LandscapeRight" />
+            <!-- ImGui keeps SDL text input running; without this SDL raises
+                 the on-screen keyboard over the game. -->
+            <meta-data
+                android:name="SDL_ENV.SDL_ENABLE_SCREEN_KEYBOARD"
+                android:value="0" />
+            <!-- SDL re-runs HIDAPI device detection on every event-loop wakeup,
+                 and the runtime wakes that loop many times per frame. Built-in
+                 and Bluetooth pads arrive as Android input devices anyway. -->
+            <meta-data
+                android:name="SDL_ENV.SDL_JOYSTICK_HIDAPI"
+                android:value="0" />
+            <!-- The game itself is the immersive OpenXR activity. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="com.oculus.intent.category.VR" />
+                <category android:name="org.khronos.openxr.intent.category.IMMERSIVE_HMD" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

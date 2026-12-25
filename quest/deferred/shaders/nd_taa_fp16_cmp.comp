@@ -1,0 +1,229 @@
+#version 450
+// FP16 probe comparator (gta4_quest_fp16_probe 2 / 3 / 4): on an O-FULL oracle frame the reference (today's FULL
+// module, proven bit-equal on the Quest 3 to the default key 35) wrote the real display / history / history depth of
+// one eye and the shadow run (B = the FP16 module of the same key, or A = the key itself for the A/A control) wrote the
+// same three planes into the oracle's shadow set from the SAME inputs and the SAME history. This pass measures the
+// difference per eye on the GPU - not equality (that is nd_taa_full_oracle.comp's job) but its size and place: SDR code
+// histograms, sums, maxima, the worst tiles.
+//
+// Bindings: the O-FULL compare pass's set layout (0..2 reference display RGBA16F / history RGBA16F / history depth
+// R32F, 3..5 the shadow run's, 6 the result words); push: its 16 bytes (origin, extent, own window min / max).
+// One workgroup = one 16 x 16 TILE of the extent (tile = group y * tiles_x + group x, tiles_x = gl_NumWorkGroups.x).
+// Code of a channel: uint(clamp(v, 0, 1) * 255 + 0.5) (NaN -> 0); d = |code(ref) - code(shadow)|; bins 0, 1, 2, 3, 4-7,
+// 8-15, 16-31, 32+. The history's RGB is the TAA colour (clamped 0..1 by the resolve), so the same codes apply.
+//
+// Result words, layout 2 (nd_taa_fp16_logic.h kNdTaaHpW*; zeroed by the host before the frame). Layout 2 (F16-1 of the)
+// separates value inequality from data validity: a NaN / +Inf / -Inf is classified by its BITS (exponent all ones;
+// mantissa != 0 -> NaN, else the sign) per plane - 0 display RGB, 1 display alpha, 2 history RGB, 3 history alpha, 4
+// history depth - and the maxima are finite differences only.
+//   0  marker 0x0F16C2 (the pass ran, layout 2)   1  own-window texels compared      2  strip texels compared
+//   3  strip texels with any bit different (any plane; the cheap path is the same code: must be 0)
+//   4..8   own window, texels whose bits differ: display RGB, display alpha, history RGB, history alpha (n), history depth
+//   9..13  the same planes: max |ref - shadow| as float bits over components whose bits differ and are BOTH finite
+//   14..21 display RGB channel code-difference histogram      22..29 history RGB channel histogram
+//   30 / 31 the sum of the display / history RGB code differences
+//   32 / 33 own-window texels with a non-finite value in the shadow / the reference (any plane)
+//   34 (max display code difference of a tile << 16) | tile (atomicMax: the worst tile by its maximum)
+//   35 (display channels > 1 code in a tile << 16) | tile (the worst tile by its count)
+//   36 tiles with a display channel > 1 code    37 tiles with any display channel != 0 code    38 tiles_x
+//   64..78   own, reference: [plane * 3 + kind] texels with >= 1 component of that kind (0 NaN, 1 +Inf, 2 -Inf)
+//   79..93   own, shadow: the same          94..108  strip, reference: the same
+//   109..123 own: [plane * 3 + c] texels with a component whose bits differ and c = 0 new (ref finite, shadow not),
+//            1 gone (ref not, shadow finite), 2 changed (both non-finite)
+//   124 tiles with a non-finite reference texel (own or strip)   125 0x10000 | (0xFFFF - the first such tile)
+//   126 (such texels in a tile << 16) | tile (the worst)   127..130 their image box (0x10000 | (0xFFFF - min x),
+//       0x10000 | (0xFFFF - min y), max x + 1, max y + 1)   131..133 the same tile words for NEW non-finite texels (own)
+//   134 strip texels with any non-finite reference plane
+//   160.. the heat map: per tile its max display code difference, 4 tiles per word (byte tile % 4), tiles < 8448
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+layout(set = 0, binding = 0, rgba16f) uniform readonly image2D ref_disp;
+layout(set = 0, binding = 1, rgba16f) uniform readonly image2D ref_hist;
+layout(set = 0, binding = 2, r32f) uniform readonly image2D ref_hdepth;
+layout(set = 0, binding = 3, rgba16f) uniform readonly image2D var_disp;
+layout(set = 0, binding = 4, rgba16f) uniform readonly image2D var_hist;
+layout(set = 0, binding = 5, r32f) uniform readonly image2D var_hdepth;
+layout(set = 0, binding = 6, std430) buffer Result { uint v[]; } res;
+
+layout(push_constant) uniform Push {
+  uint origin;   // the rectangle's top-left x | y << 16
+  uint extent;   // its width | height << 16
+  uint win_min;  // this eye's own window (x | y << 16), inclusive
+  uint win_max;  // exclusive
+} pc;
+
+const uint kHeader = 135u;  // words 0..134 (the flush below)
+const uint kHeat = 160u;
+const uint kTilesMax = 8448u;
+const uint kRefNf = 64u, kVarNf = 79u, kStripNf = 94u, kNfDiff = 109u;
+const uint kNfTiles = 124u, kNfFirst = 125u, kNfWorst = 126u, kNfBox = 127u;
+const uint kNnTiles = 131u, kNnFirst = 132u, kNnWorst = 133u, kStripNfAny = 134u;
+shared uint s_w[kHeader];
+shared uint s_tmax, s_tcnt, s_nf, s_nn;
+
+uint Code(float x) { return isnan(x) ? 0u : uint(clamp(x, 0.0, 1.0) * 255.0 + 0.5); }
+uint Bin(uint d) { return d < 4u ? d : d < 8u ? 4u : d < 16u ? 5u : d < 32u ? 6u : 7u; }
+uint CodeDiff(float a, float b) { return uint(abs(int(Code(a)) - int(Code(b)))); }
+// the kind of a float by its bits: 0 finite, 1 NaN, 2 +Inf, 4 -Inf (no isnan / isinf: no reliance on the driver's
+// float model)
+uint Kind(uint u) {
+  if ((u & 0x7F800000u) != 0x7F800000u) return 0u;
+  if ((u & 0x007FFFFFu) != 0u) return 1u;
+  return (u & 0x80000000u) != 0u ? 4u : 2u;
+}
+// One plane of one texel (n = 3: RGB in xyz, n = 1: x): the kinds of both sides (masks), the categories of the
+// non-finite differences (bit 0 new, 1 gone, 2 changed) and the largest finite difference.
+void Plane(vec4 a, vec4 b, uint n, out uint rk, out uint sk, out uint cat, out float fmax) {
+  const uvec4 ua = floatBitsToUint(a), ub = floatBitsToUint(b);
+  rk = 0u;
+  sk = 0u;
+  cat = 0u;
+  fmax = 0.0;
+  for (uint i = 0u; i < n; ++i) {
+    const uint ka = Kind(ua[i]), kb = Kind(ub[i]);
+    rk |= ka;
+    sk |= kb;
+    if (ua[i] != ub[i]) {
+      if (ka == 0u && kb == 0u) {
+        fmax = max(fmax, abs(a[i] - b[i]));
+      } else if (ka == 0u) {
+        cat |= 1u;
+      } else if (kb == 0u) {
+        cat |= 2u;
+      } else {
+        cat |= 4u;
+      }
+    }
+  }
+}
+void CountKinds(uint base, uint plane, uint mask) {
+  if ((mask & 1u) != 0u) atomicAdd(s_w[base + plane * 3u], 1u);
+  if ((mask & 2u) != 0u) atomicAdd(s_w[base + plane * 3u + 1u], 1u);
+  if ((mask & 4u) != 0u) atomicAdd(s_w[base + plane * 3u + 2u], 1u);
+}
+
+void main() {
+  const uint li = gl_LocalInvocationIndex;
+  for (uint i = li; i < kHeader; i += 256u) s_w[i] = 0u;
+  if (li == 0u) {
+    s_tmax = 0u;
+    s_tcnt = 0u;
+    s_nf = 0u;
+    s_nn = 0u;
+  }
+  memoryBarrierShared();
+  barrier();
+
+  const uvec2 ext = uvec2(pc.extent & 0xFFFFu, pc.extent >> 16u);
+  if (all(lessThan(gl_GlobalInvocationID.xy, ext))) {
+    const ivec2 p = ivec2(gl_GlobalInvocationID.xy) + ivec2(pc.origin & 0xFFFFu, pc.origin >> 16u);
+    const bool own = all(greaterThanEqual(p, ivec2(pc.win_min & 0xFFFFu, pc.win_min >> 16u))) &&
+                     all(lessThan(p, ivec2(pc.win_max & 0xFFFFu, pc.win_max >> 16u)));
+    const vec4 a0 = imageLoad(ref_disp, p), b0 = imageLoad(var_disp, p);
+    const vec4 a1 = imageLoad(ref_hist, p), b1 = imageLoad(var_hist, p);
+    const vec4 a2 = vec4(imageLoad(ref_hdepth, p).r, 0.0, 0.0, 0.0), b2 = vec4(imageLoad(var_hdepth, p).r, 0.0, 0.0, 0.0);
+    const bool d_drgb = any(notEqual(floatBitsToUint(a0.rgb), floatBitsToUint(b0.rgb)));
+    const bool d_da = floatBitsToUint(a0.a) != floatBitsToUint(b0.a);
+    const bool d_hrgb = any(notEqual(floatBitsToUint(a1.rgb), floatBitsToUint(b1.rgb)));
+    const bool d_ha = floatBitsToUint(a1.a) != floatBitsToUint(b1.a);
+    const bool d_hd = floatBitsToUint(a2.x) != floatBitsToUint(b2.x);
+    const vec4 pa[5] = vec4[5](a0, vec4(a0.a), a1, vec4(a1.a), a2);
+    const vec4 pb[5] = vec4[5](b0, vec4(b0.a), b1, vec4(b1.a), b2);
+    const uint pn[5] = uint[5](3u, 1u, 3u, 1u, 1u);
+    uint rany = 0u, sany = 0u, newany = 0u;
+    for (uint q = 0u; q < 5u; ++q) {
+      uint rk, sk, cat;
+      float fm;
+      Plane(pa[q], pb[q], pn[q], rk, sk, cat, fm);
+      rany |= rk;
+      sany |= sk;
+      if (own) {
+        if (fm > 0.0) atomicMax(s_w[9u + q], floatBitsToUint(fm));
+        CountKinds(kRefNf, q, rk);
+        CountKinds(kVarNf, q, sk);
+        if ((cat & 1u) != 0u) atomicAdd(s_w[kNfDiff + q * 3u], 1u);
+        if ((cat & 2u) != 0u) atomicAdd(s_w[kNfDiff + q * 3u + 1u], 1u);
+        if ((cat & 4u) != 0u) atomicAdd(s_w[kNfDiff + q * 3u + 2u], 1u);
+        newany |= cat & 1u;
+      } else {
+        CountKinds(kStripNf, q, rk);
+      }
+    }
+    if (rany != 0u) {
+      atomicAdd(s_nf, 1u);
+      atomicMax(s_w[kNfBox], 0x10000u | (0xFFFFu - uint(p.x)));
+      atomicMax(s_w[kNfBox + 1u], 0x10000u | (0xFFFFu - uint(p.y)));
+      atomicMax(s_w[kNfBox + 2u], uint(p.x) + 1u);
+      atomicMax(s_w[kNfBox + 3u], uint(p.y) + 1u);
+    }
+    if (!own) {
+      atomicAdd(s_w[2], 1u);
+      if (d_drgb || d_da || d_hrgb || d_ha || d_hd) atomicAdd(s_w[3], 1u);
+      if (rany != 0u) atomicAdd(s_w[kStripNfAny], 1u);
+    } else {
+      atomicAdd(s_w[1], 1u);
+      if (d_drgb) atomicAdd(s_w[4], 1u);
+      if (d_da) atomicAdd(s_w[5], 1u);
+      if (d_hrgb) atomicAdd(s_w[6], 1u);
+      if (d_ha) atomicAdd(s_w[7], 1u);
+      if (d_hd) atomicAdd(s_w[8], 1u);
+      uint tmax = 0u, tcnt = 0u, dsum = 0u, hsum = 0u;
+      for (int k = 0; k < 3; ++k) {
+        const uint dd = CodeDiff(a0[k], b0[k]), dh = CodeDiff(a1[k], b1[k]);
+        atomicAdd(s_w[14u + Bin(dd)], 1u);
+        atomicAdd(s_w[22u + Bin(dh)], 1u);
+        dsum += dd;
+        hsum += dh;
+        tmax = max(tmax, dd);
+        if (dd > 1u) ++tcnt;
+      }
+      if (dsum != 0u) atomicAdd(s_w[30], dsum);
+      if (hsum != 0u) atomicAdd(s_w[31], hsum);
+      if (sany != 0u) atomicAdd(s_w[32], 1u);
+      if (rany != 0u) atomicAdd(s_w[33], 1u);
+      if (newany != 0u) atomicAdd(s_nn, 1u);
+      if (tmax != 0u) atomicMax(s_tmax, tmax);
+      if (tcnt != 0u) atomicAdd(s_tcnt, tcnt);
+    }
+  }
+  memoryBarrierShared();
+  barrier();
+  for (uint i = li; i < kHeader; i += 256u) {
+    const uint w = s_w[i];
+    if (w == 0u || i == 0u || (i >= 34u && i <= 38u) || (i >= kNfTiles && i <= kNfWorst) ||
+        (i >= kNnTiles && i <= kNnWorst))
+      continue;
+    if ((i >= 9u && i <= 13u) || (i >= kNfBox && i <= kNfBox + 3u))
+      atomicMax(res.v[i], w);
+    else
+      atomicAdd(res.v[i], w);
+  }
+  if (li == 0u) {
+    const uint tiles_x = gl_NumWorkGroups.x;
+    const uint tile = gl_WorkGroupID.y * tiles_x + gl_WorkGroupID.x;
+    const uint tmax = min(s_tmax, 255u);
+    if (tmax != 0u && tile < kTilesMax) {
+      atomicOr(res.v[kHeat + tile / 4u], tmax << ((tile % 4u) * 8u));
+      atomicMax(res.v[34], (tmax << 16u) | tile);
+      atomicAdd(res.v[37], 1u);
+    }
+    if (s_tcnt != 0u && tile < kTilesMax) {
+      atomicMax(res.v[35], (min(s_tcnt, 0xFFFFu) << 16u) | tile);
+      atomicAdd(res.v[36], 1u);
+    }
+    if (s_nf != 0u && tile < kTilesMax) {
+      atomicAdd(res.v[kNfTiles], 1u);
+      atomicMax(res.v[kNfFirst], 0x10000u | (0xFFFFu - tile));
+      atomicMax(res.v[kNfWorst], (min(s_nf, 0xFFFFu) << 16u) | tile);
+    }
+    if (s_nn != 0u && tile < kTilesMax) {
+      atomicAdd(res.v[kNnTiles], 1u);
+      atomicMax(res.v[kNnFirst], 0x10000u | (0xFFFFu - tile));
+      atomicMax(res.v[kNnWorst], (min(s_nn, 0xFFFFu) << 16u) | tile);
+    }
+    if (gl_WorkGroupID.x == 0u && gl_WorkGroupID.y == 0u) {
+      res.v[0] = 0x0F16C2u;
+      res.v[38] = tiles_x;
+    }
+  }
+}

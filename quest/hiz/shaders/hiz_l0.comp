@@ -1,0 +1,37 @@
+// HIZ CENSUS (recorder: quest/hiz/hiz_rec.inc): level 0 of a CONSERVATIVE depth pyramid of one eye's opaque depth (the
+// X2 copy 822, reversed-Z: 1 near, 0 far / sky). Each output texel = the SMALLEST raw value (the farthest surface) of
+// EVERY source pixel of its integer footprint [x*f, min(x*f+f, w)) x [y*f, min(y*f+f, h)), so a gap one pixel wide is
+// never lost; NaN / negative -> 0 (far). A texel whose footprint is not wholly inside the eye's displayed window is 0
+// (unknown). Host reference: quest/hiz/hiz_logic.h L0Texel. The footprint loop is bounded (f <= 32, refused on the CPU
+// above that).
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform texture2D src;
+layout(set = 0, binding = 1, std430) writeonly buffer Out { float v[]; } dst;
+layout(push_constant) uniform Push {
+  ivec4 src_f;   // x, y = the source extent read; z = f; w = the output offset (floats)
+  ivec4 dst_wh;  // x, y = the level-0 extent; z, w unused
+  ivec4 win;     // the window: x0, y0, x1, y1 (half-open, source pixels)
+} pc;
+void main() {
+  const ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+  if (p.x >= pc.dst_wh.x || p.y >= pc.dst_wh.y) return;
+  const int f = pc.src_f.z;
+  const ivec2 a = p * f;
+  const ivec2 b = min(a + ivec2(f), pc.src_f.xy);
+  float m = 1.0;
+  if (a.x < pc.win.x || a.y < pc.win.y || b.x > pc.win.z || b.y > pc.win.w) {
+    m = 0.0;
+  } else {
+    for (int y = 0; y < 32; ++y) {
+      if (a.y + y >= b.y) break;
+      for (int x = 0; x < 32; ++x) {
+        if (a.x + x >= b.x) break;
+        const float d = texelFetch(src, ivec2(a.x + x, a.y + y), 0).r;
+        m = d >= 0.0 ? min(m, d) : 0.0;
+      }
+    }
+  }
+  dst.v[pc.src_f.w + p.y * pc.dst_wh.x + p.x] = m;
+}

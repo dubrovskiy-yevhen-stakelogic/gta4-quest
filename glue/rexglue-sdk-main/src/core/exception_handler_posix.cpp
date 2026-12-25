@@ -1,0 +1,378 @@
+/**
+ ******************************************************************************
+ * Xenia : Xbox 360 Emulator Research Project                                 *
+ ******************************************************************************
+ * Copyright 2022 Ben Vanik. All rights reserved.                             *
+ * Released under the BSD license - see LICENSE in the root for more details. *
+ ******************************************************************************
+ *
+ * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+ */
+
+#include <rex/exception_handler.h>
+
+#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+
+#include <signal.h>
+
+#include <cstdint>
+#include <cstring>
+
+#include <rex/assert.h>
+#include <rex/logging.h>
+#include <rex/math.h>
+#include <rex/platform.h>
+
+#include <ucontext.h>
+
+#if defined(__ANDROID__) && defined(__aarch64__)
+#include <android/log.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <sys/prctl.h>
+#include <unistd.h>
+#include <cstdio>
+#endif
+
+namespace rex::arch {
+
+#if defined(__ANDROID__) && defined(__aarch64__)
+// SIGSEGVs that are not guest-memory faults left no tombstone (the logcat crash buffer and dropbox stayed empty).
+// Before forwarding, write our own dump -- thread name, signal / code / fault address, pc / lr / sp, x0..x30, dladdr of
+// pc / lr and of up to 48 stack words that point into a loaded image -- to logcat (tag LibertyRecomp) and to
+// <files>/crash_native.txt (opened at Install, appended). Best effort: the process is dying, so the
+// non-async-signal-safe calls (dladdr, snprintf, the log) are acceptable; once per process.
+int g_crash_fd = -1;
+volatile int g_crash_dumped = 0;
+void CrashLine(const char* text) {
+  __android_log_write(ANDROID_LOG_ERROR, "gta4-quest", text);
+  if (g_crash_fd >= 0) {
+    (void)!write(g_crash_fd, text, std::strlen(text));
+    const char newline = '\n';
+    (void)!write(g_crash_fd, &newline, 1);
+  }
+}
+void CrashSym(char* out, size_t size, const char* what, uint64_t addr) {
+  Dl_info info{};
+  if (addr && dladdr(reinterpret_cast<void*>(addr), &info) && info.dli_fname) {
+    const char* base = std::strrchr(info.dli_fname, '/');
+    std::snprintf(out, size, "crash-native %s 0x%llx %s+0x%llx %s+0x%llx", what, (unsigned long long)addr,
+                  base ? base + 1 : info.dli_fname,
+                  (unsigned long long)(addr - reinterpret_cast<uint64_t>(info.dli_fbase)),
+                  info.dli_sname ? info.dli_sname : "?",
+                  (unsigned long long)(info.dli_saddr ? addr - reinterpret_cast<uint64_t>(info.dli_saddr) : 0));
+  } else {
+    std::snprintf(out, size, "crash-native %s 0x%llx (no image)", what, (unsigned long long)addr);
+  }
+}
+void CrashDump(int signal_number, const siginfo_t* signal_info, const mcontext_t& mc) {
+  if (__atomic_exchange_n(&g_crash_dumped, 1, __ATOMIC_SEQ_CST)) return;
+  char line[512];
+  char name[32] = {};
+  prctl(PR_GET_NAME, name, 0, 0, 0);
+  std::snprintf(line, sizeof(line), "crash-native BEGIN signal %d code %d addr 0x%llx tid %d thread '%s' pid %d",
+                signal_number, signal_info ? signal_info->si_code : 0,
+                (unsigned long long)reinterpret_cast<uint64_t>(signal_info ? signal_info->si_addr : nullptr), gettid(),
+                name, getpid());
+  CrashLine(line);
+  CrashSym(line, sizeof(line), "pc", mc.pc);
+  CrashLine(line);
+  CrashSym(line, sizeof(line), "lr", mc.regs[30]);
+  CrashLine(line);
+  for (int r = 0; r < 31; r += 4) {
+    int n = std::snprintf(line, sizeof(line), "crash-native regs");
+    for (int k = r; k < r + 4 && k < 31; ++k)
+      n += std::snprintf(line + n, sizeof(line) - size_t(n), " x%d=0x%llx", k, (unsigned long long)mc.regs[k]);
+    CrashLine(line);
+  }
+  std::snprintf(line, sizeof(line), "crash-native sp 0x%llx pstate 0x%llx", (unsigned long long)mc.sp,
+                (unsigned long long)mc.pstate);
+  CrashLine(line);
+  // stack words that point into a loaded image (likely return addresses), from sp up (at most 4096 words, 48 hits)
+  const uint64_t* sp = reinterpret_cast<const uint64_t*>(mc.sp);
+  int hits = 0;
+  for (int i = 0; sp && i < 4096 && hits < 48; ++i) {
+    const uint64_t v = sp[i];
+    if (v < 0x10000) continue;
+    Dl_info info{};
+    if (!dladdr(reinterpret_cast<void*>(v), &info) || !info.dli_fname) continue;
+    char what[24];
+    std::snprintf(what, sizeof(what), "st[%d]", i);
+    CrashSym(line, sizeof(line), what, v);
+    CrashLine(line);
+    ++hits;
+  }
+  CrashLine("crash-native END");
+  if (g_crash_fd >= 0) fsync(g_crash_fd);
+}
+#endif
+
+bool signal_handlers_installed_ = false;
+struct sigaction original_sigill_handler_;
+struct sigaction original_sigsegv_handler_;
+
+// This can be as large as needed, but isn't often needed.
+// As we will be sometimes firing many exceptions we want to avoid having to
+// scan the table too much or invoke many custom handlers.
+constexpr size_t kMaxHandlerCount = 8;
+
+// All custom handlers, left-aligned and null terminated.
+// Executed in order.
+std::pair<ExceptionHandler::Handler, void*> handlers_[kMaxHandlerCount];
+
+static void ExceptionHandlerCallback(int signal_number, siginfo_t* signal_info,
+                                     void* signal_context) {
+  mcontext_t& mcontext = reinterpret_cast<ucontext_t*>(signal_context)->uc_mcontext;
+
+  HostThreadContext thread_context;
+
+#if REX_ARCH_AMD64
+  thread_context.rip = uint64_t(mcontext.gregs[REG_RIP]);
+  thread_context.eflags = uint32_t(mcontext.gregs[REG_EFL]);
+  // The REG_ order may be different than the register indices in the
+  // instruction encoding.
+  thread_context.rax = uint64_t(mcontext.gregs[REG_RAX]);
+  thread_context.rcx = uint64_t(mcontext.gregs[REG_RCX]);
+  thread_context.rdx = uint64_t(mcontext.gregs[REG_RDX]);
+  thread_context.rbx = uint64_t(mcontext.gregs[REG_RBX]);
+  thread_context.rsp = uint64_t(mcontext.gregs[REG_RSP]);
+  thread_context.rbp = uint64_t(mcontext.gregs[REG_RBP]);
+  thread_context.rsi = uint64_t(mcontext.gregs[REG_RSI]);
+  thread_context.rdi = uint64_t(mcontext.gregs[REG_RDI]);
+  thread_context.r8 = uint64_t(mcontext.gregs[REG_R8]);
+  thread_context.r9 = uint64_t(mcontext.gregs[REG_R9]);
+  thread_context.r10 = uint64_t(mcontext.gregs[REG_R10]);
+  thread_context.r11 = uint64_t(mcontext.gregs[REG_R11]);
+  thread_context.r12 = uint64_t(mcontext.gregs[REG_R12]);
+  thread_context.r13 = uint64_t(mcontext.gregs[REG_R13]);
+  thread_context.r14 = uint64_t(mcontext.gregs[REG_R14]);
+  thread_context.r15 = uint64_t(mcontext.gregs[REG_R15]);
+  std::memcpy(thread_context.xmm_registers, mcontext.fpregs->_xmm,
+              sizeof(thread_context.xmm_registers));
+#elif REX_ARCH_ARM64
+  std::memcpy(thread_context.x, mcontext.regs, sizeof(thread_context.x));
+  thread_context.sp = mcontext.sp;
+  thread_context.pc = mcontext.pc;
+  thread_context.pstate = mcontext.pstate;
+  struct fpsimd_context* mcontext_fpsimd = nullptr;
+  struct esr_context* mcontext_esr = nullptr;
+  for (struct _aarch64_ctx* mcontext_extension =
+           reinterpret_cast<struct _aarch64_ctx*>(mcontext.__reserved);
+       mcontext_extension->magic;
+       mcontext_extension = reinterpret_cast<struct _aarch64_ctx*>(
+           reinterpret_cast<uint8_t*>(mcontext_extension) + mcontext_extension->size)) {
+    switch (mcontext_extension->magic) {
+      case FPSIMD_MAGIC:
+        mcontext_fpsimd = reinterpret_cast<struct fpsimd_context*>(mcontext_extension);
+        break;
+      case ESR_MAGIC:
+        mcontext_esr = reinterpret_cast<struct esr_context*>(mcontext_extension);
+        break;
+      default:
+        break;
+    }
+  }
+  assert_not_null(mcontext_fpsimd);
+  if (mcontext_fpsimd) {
+    thread_context.fpsr = mcontext_fpsimd->fpsr;
+    thread_context.fpcr = mcontext_fpsimd->fpcr;
+    std::memcpy(thread_context.v, mcontext_fpsimd->vregs, sizeof(thread_context.v));
+  }
+#endif  // REX_ARCH
+
+  Exception ex;
+  switch (signal_number) {
+    case SIGILL:
+      ex.InitializeIllegalInstruction(&thread_context);
+      break;
+    case SIGSEGV: {
+      Exception::AccessViolationOperation access_violation_operation;
+#if REX_ARCH_AMD64
+      // x86_pf_error_code::X86_PF_WRITE
+      constexpr uint64_t kX86PageFaultErrorCodeWrite = UINT64_C(1) << 1;
+      access_violation_operation = (uint64_t(mcontext.gregs[REG_ERR]) & kX86PageFaultErrorCodeWrite)
+                                       ? Exception::AccessViolationOperation::kWrite
+                                       : Exception::AccessViolationOperation::kRead;
+#elif REX_ARCH_ARM64
+      // For a Data Abort (EC - ESR_EL1 bits 31:26 - 0b100100 from a lower
+      // Exception Level, 0b100101 without a change in the Exception Level),
+      // bit 6 is 0 for reading from a memory location, 1 for writing to a
+      // memory location.
+      if (mcontext_esr && ((mcontext_esr->esr >> 26) & 0b111110) == 0b100100) {
+        access_violation_operation = (mcontext_esr->esr & (UINT64_C(1) << 6))
+                                         ? Exception::AccessViolationOperation::kWrite
+                                         : Exception::AccessViolationOperation::kRead;
+      } else {
+        // Determine the memory access direction based on which instruction has
+        // requested it.
+        // esr_context may be unavailable on certain hosts (for instance, on
+        // Android, it was added only in NDK r16 - which is the first NDK
+        // version to support the Android API level 27, while NDK r15 doesn't
+        // have esr_context in its API 26 sigcontext.h).
+        // On AArch64 (unlike on AArch32), the program counter is the address of
+        // the currently executing instruction.
+        bool instruction_is_store;
+        if (IsArm64LoadPrefetchStore(*reinterpret_cast<const uint32_t*>(mcontext.pc),
+                                     instruction_is_store)) {
+          access_violation_operation = instruction_is_store
+                                           ? Exception::AccessViolationOperation::kWrite
+                                           : Exception::AccessViolationOperation::kRead;
+        } else {
+          assert_always(
+              "No ESR in the exception thread context, or it's not a Data "
+              "Abort, and the faulting instruction is not a known load, "
+              "prefetch or store instruction");
+          access_violation_operation = Exception::AccessViolationOperation::kUnknown;
+        }
+      }
+#else
+      access_violation_operation = Exception::AccessViolationOperation::kUnknown;
+#endif  // REX_ARCH
+      ex.InitializeAccessViolation(&thread_context,
+                                   reinterpret_cast<uint64_t>(signal_info->si_addr),
+                                   access_violation_operation);
+    } break;
+    default:
+      assert_unhandled_case(signal_number);
+  }
+
+  for (size_t i = 0; i < rex::countof(handlers_) && handlers_[i].first; ++i) {
+    if (handlers_[i].first(&ex, handlers_[i].second)) {
+      // Exception handled.
+#if REX_ARCH_AMD64
+      mcontext.gregs[REG_RIP] = greg_t(thread_context.rip);
+      mcontext.gregs[REG_EFL] = greg_t(thread_context.eflags);
+      uint32_t modified_register_index;
+      // The order must match the order in X64Register.
+      static const size_t kIntRegisterMap[] = {
+          REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI,
+          REG_R8,  REG_R9,  REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15,
+      };
+      uint16_t modified_int_registers_remaining = ex.modified_int_registers();
+      while (rex::bit_scan_forward(modified_int_registers_remaining, &modified_register_index)) {
+        modified_int_registers_remaining &= ~(UINT16_C(1) << modified_register_index);
+        mcontext.gregs[kIntRegisterMap[modified_register_index]] =
+            thread_context.int_registers[modified_register_index];
+      }
+      uint16_t modified_xmm_registers_remaining = ex.modified_xmm_registers();
+      while (rex::bit_scan_forward(modified_xmm_registers_remaining, &modified_register_index)) {
+        modified_xmm_registers_remaining &= ~(UINT16_C(1) << modified_register_index);
+        std::memcpy(&mcontext.fpregs->_xmm[modified_register_index],
+                    &thread_context.xmm_registers[modified_register_index], sizeof(vec128_t));
+      }
+#elif REX_ARCH_ARM64
+      uint32_t modified_register_index;
+      uint32_t modified_x_registers_remaining = ex.modified_x_registers();
+      while (rex::bit_scan_forward(modified_x_registers_remaining, &modified_register_index)) {
+        modified_x_registers_remaining &= ~(UINT32_C(1) << modified_register_index);
+        mcontext.regs[modified_register_index] = thread_context.x[modified_register_index];
+      }
+      mcontext.sp = thread_context.sp;
+      mcontext.pc = thread_context.pc;
+      mcontext.pstate = thread_context.pstate;
+      if (mcontext_fpsimd) {
+        mcontext_fpsimd->fpsr = thread_context.fpsr;
+        mcontext_fpsimd->fpcr = thread_context.fpcr;
+        uint32_t modified_v_registers_remaining = ex.modified_v_registers();
+        while (rex::bit_scan_forward(modified_v_registers_remaining, &modified_register_index)) {
+          modified_v_registers_remaining &= ~(UINT32_C(1) << modified_register_index);
+          std::memcpy(&mcontext_fpsimd->vregs[modified_register_index],
+                      &thread_context.v[modified_register_index], sizeof(vec128_t));
+          mcontext.regs[modified_register_index] = thread_context.x[modified_register_index];
+        }
+      }
+#endif  // REX_ARCH
+      return;
+    }
+  }
+
+  // Not a guest-memory fault. Returning would re-execute the faulting
+  // instruction forever (a silent 100% CPU hang); hand it to whoever was
+  // installed before us (debuggerd on Android) so it crashes with a report.
+  if (auto hook = g_fatal_signal_hook) hook(signal_number);
+#if defined(__ANDROID__) && defined(__aarch64__)
+  CrashDump(signal_number, signal_info, mcontext);
+#endif
+  struct sigaction& original =
+      signal_number == SIGILL ? original_sigill_handler_ : original_sigsegv_handler_;
+  if ((original.sa_flags & SA_SIGINFO) && original.sa_sigaction) {
+    original.sa_sigaction(signal_number, signal_info, signal_context);
+    return;
+  }
+  if (original.sa_handler == SIG_IGN) {
+    return;
+  }
+  if (original.sa_handler != SIG_DFL && original.sa_handler) {
+    original.sa_handler(signal_number);
+    return;
+  }
+  signal(signal_number, SIG_DFL);
+}
+
+void ExceptionHandler::Install(Handler fn, void* data) {
+  if (!signal_handlers_installed_) {
+#if defined(__ANDROID__) && defined(__aarch64__)
+    if (g_crash_fd < 0)
+      g_crash_fd = open("/sdcard/Android/data/io.github.gta4.quest/files/crash_native.txt",
+                        O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0666);
+#endif
+    struct sigaction signal_handler;
+
+    std::memset(&signal_handler, 0, sizeof(signal_handler));
+    signal_handler.sa_sigaction = ExceptionHandlerCallback;
+    signal_handler.sa_flags = SA_SIGINFO;
+
+    if (sigaction(SIGILL, &signal_handler, &original_sigill_handler_) != 0) {
+      assert_always("Failed to install new SIGILL handler");
+    }
+    if (sigaction(SIGSEGV, &signal_handler, &original_sigsegv_handler_) != 0) {
+      assert_always("Failed to install new SIGSEGV handler");
+    }
+    signal_handlers_installed_ = true;
+  }
+
+  for (size_t i = 0; i < rex::countof(handlers_); ++i) {
+    if (!handlers_[i].first) {
+      handlers_[i].first = fn;
+      handlers_[i].second = data;
+      return;
+    }
+  }
+  assert_always("Too many exception handlers installed");
+}
+
+void ExceptionHandler::Uninstall(Handler fn, void* data) {
+  for (size_t i = 0; i < rex::countof(handlers_); ++i) {
+    if (handlers_[i].first == fn && handlers_[i].second == data) {
+      for (; i < rex::countof(handlers_) - 1; ++i) {
+        handlers_[i] = handlers_[i + 1];
+      }
+      handlers_[i].first = nullptr;
+      handlers_[i].second = nullptr;
+      break;
+    }
+  }
+
+  bool has_any = false;
+  for (size_t i = 0; i < rex::countof(handlers_); ++i) {
+    if (handlers_[i].first) {
+      has_any = true;
+      break;
+    }
+  }
+  if (!has_any) {
+    if (signal_handlers_installed_) {
+      if (sigaction(SIGILL, &original_sigill_handler_, NULL) != 0) {
+        assert_always("Failed to restore original SIGILL handler");
+      }
+      if (sigaction(SIGSEGV, &original_sigsegv_handler_, NULL) != 0) {
+        assert_always("Failed to restore original SIGSEGV handler");
+      }
+      signal_handlers_installed_ = false;
+    }
+  }
+}
+
+}  // namespace rex::arch
+
+#endif  // REX_PLATFORM_LINUX || REX_PLATFORM_MAC

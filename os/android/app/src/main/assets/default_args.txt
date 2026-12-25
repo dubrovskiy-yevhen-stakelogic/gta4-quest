@@ -1,0 +1,77 @@
+--log_level=warn
+# Display settings (resolution, upscaler, VSync, frame limit, anti-aliasing,
+# draw distance, shadows, reflections, motion blur) belong to the in-game
+# Display menu: a line here would override its saved choice on every launch.
+--gta4_dynamic_draw_distance=true
+--gta4_dynamic_draw_distance_min=0.80
+--gta4_shadow_distance_scale=1.0
+--gta4_reflection_capture_distance=near
+--gta4_traffic_density_scale=0.4
+--gta4_parked_car_density_scale=0.4
+--gta4_ped_density_scale=0.4
+--gta4_scenario_ped_density_scale=0.4
+--gta4_profile_native_detailed_cpu=false
+--gta4_profile_native_detailed_gpu=false
+--gta4_native_max_queued_frames=2
+# The 30 FPS guard (environment reflection rate only now) is off by default.
+--gta4_fps_guard=0
+# Render size per eye. The VR frustum is about square, so 4:3 keeps the pixels
+# close to square.
+# Each eye renders only the part of the frame it sees (eye windows), so only
+# the visible pixels are paid for.
+# Square pixels. The eye frame now has the eye FOV's shape (~0.96:1). Square
+# frames need gta4_aspect_hooks.cpp: the narrow-screen FOV expansion would
+# widen the VR camera and overflow the job array.
+--android_surface=1440x1488
+--video_mode_width=1440
+--video_mode_height=1488
+# No MSAA on the low-resolution reflection captures: -0.7 ms GPU, no visible change.
+--gta4_reflection_aa=off
+# No guest vsync and no frame cap. The title waits for two 60 Hz vblanks per
+# frame, so a 45 ms frame was shown at 66.7 ms (15 fps); free-running it is shown
+# at ~43 ms (23 fps, still scene). The XR compositor shows the newest frame at 72
+# Hz.
+--vsync=false
+--gta4_frame_limit=0
+# 16x anisotropic filtering. Roads and walls are seen at grazing angles in VR;
+# at 1x they blur a few metres away.
+--gta4_anisotropic_filtering=16x
+# Water and environment reflections re-rendered every other frame (the previous
+# capture is reused in between): +4.5 % fps by day (water +3.5, environment
+# +1.5). 1 = every frame.
+--gta4_native_water_reflection_interval=4
+--gta4_native_environment_reflection_interval=4
+# Resolves into a texture followed by a full clear of the surface exchange the
+# images instead of copying (also the G-buffer's guest multisampled views of
+# single-sampled surfaces): 4 copies a frame per eye fewer.
+--gta4_native_resolve_swap=true
+# No original anti-aliasing at all. The Android default was FXAA on the final
+# image: at the per-eye resolution it smears every edge and fine texture
+# ("watercolor"). "off" alone falls back to the legacy scene MSAA (4x by
+# default), so that is switched off too. A temporal AA from the earlier port / RDR1
+# ports replaces it later.
+--gta4_native_anti_aliasing=off
+--gta4_native_anti_aliasing_unified=true
+--gta4_native_msaa=off
+--gta4_native_spatial_aa=false
+# CPU cuts of the recorder; the picture is unchanged.
+--gta4_quest_recorder_lean=true
+--gta4_quest_shader_mask_cache=2
+--gta4_quest_producer_stamped_protection=true
+--gta4_quest_fast_submit=true
+--gta4_quest_buffer_slot32=true
+--gta4_quest_xma_reuse_decoder=true
+--gta4_quest_binding_memo=2
+--gta4_quest_compact_shared_key=2
+--gta4_quest_raw_refs=1
+--gta4_quest_pipeline_table=2
+--gta4_quest_target_memo=2
+--gta4_quest_stream_table=2
+--gta4_quest_recorder_hints=2
+--gta4_quest_phase_skip_build=true
+--gta4_quest_lean_state=2
+# Lean record and recorder memos; the picture is unchanged.
+--gta4_quest_lean=2
+--gta4_quest_lean_audit=0
+--gta4_quest_lean_bindings=2
+--gta4_quest_lean_pipeline=2

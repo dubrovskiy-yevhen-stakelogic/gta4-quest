@@ -1,0 +1,14 @@
+{
+  "id": "gta4-quest",
+  "title": "GTA IV VR",
+  "subtitle": "Либерти-Сити вокруг вас",
+  "packageName": "io.github.gta4.quest",
+  "repo": "dubrovskiy-yevhen-stakelogic/gta4-quest",
+  "assetPattern": "",
+  "channel": "stable",
+  "description": "Hub устанавливает приложение игры. При первом запуске оно попросит образ диска и Title Update 8, проверит их и распакует игру на шлеме. Обновления не трогают сохранения и настройки.",
+  "accent": "#33E3AD",
+  "updatePolicy": "source-only",
+  "versionSource": "package",
+  "dataRequirement": "Нужны два ваших файла: образ диска GTA IV для Xbox 360 (США, .iso, 7,8 ГБ) и Title Update 8 (0.0.8.5). Скопируйте их на шлем: приложение попросит их при первом запуске. В APK этих файлов нет."
+}

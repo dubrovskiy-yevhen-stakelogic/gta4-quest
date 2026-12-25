@@ -1,0 +1,92 @@
+#version 450
+precision highp float;precision highp int;
+// TAA LITE2 (gta4_quest_taa 4): RDR1's TAA LITE math (the shared include nd_taa_lite_math.glsl = the statements of
+// nd_taa_lite.comp, mode 3) as ONE fragment pass per eye on the FULL-direct skeleton. Built with -DND_TAA_L2_FRAG
+// -fshader-stage=frag (quest/tools/nd/build_taa_lite2_shaders.sh).
+//   location 0: this frame's history (R8G8B8A8_UNORM, layer = eye of a 2-layer NON-eye image): rgb = the colour this
+//               frame displays, a = weight / 16 (RDR's history);
+//   location 1: the eye's colour: the direct form writes the eye image E itself (P -> E), the fallback form an RGBA8
+//               apply eye image that nd_taa.inc blits into the composite target. rgb = the history's, a = the scene's
+//               alpha (the HUD's DST_ALPHA rule; old LITE's apply image, FULL V6's E).
+// Inside this eye's resolved rectangle (pc.win_min / win_max = the 70 % RDR area n the eye's window): the LITE resolve
+// (resolveFull / resolveHalf, kHalf = constant_id 0 as RDR). Everywhere else in the render area (the rest of the
+// windows' union, the 30 % border): a bit-exact passthrough of the scene texel to location 1 and weight 0 to the
+// history (old LITE's cheap path) - UNORM8 -> float -> UNORM8 is exact, so E outside the rectangle equals stock E.
+// Cabin rule (flag kL2Cabin, S5): on a vehicle frame whose camera anchor (the vehicle's world matrix) pairs this frame
+// with the history frame, pixels nearer than 1.25 x the cabin depth (w_c > 0.8 cab_inv_m: the whole near-field ramp)
+// are reprojected with the vehicle-rigid matrix pc.cab0..2 (inv(V_prev) A_prev inv(A_cur) V_cur, host-built in double:
+// nd_taa_lite2_logic.h NdTaaLite2CabinTransform) and the near-field term is 0 on those frames: the dashboard, pillars and
+// roof keep their history instead of b = 0 (64 % of LITE pixels in a driving car were b = 0). Flag clear: the old rule.
+layout(set=0,binding=0) uniform sampler2D eyeDepth;  // the eye depth (DEPTH aspect), nearest clamp, one gather
+layout(set=0,binding=1) uniform sampler2D eyeColor;  // the scene: P (direct) or the composite target (fallback)
+layout(set=0,binding=2) uniform sampler2D histColor; // the previous history, layer e (R8G8B8A8_UNORM), linear clamp
+layout(push_constant) uniform Push {
+    vec4 ray;       // = nd_taa_lite.comp (NdTaaLitePush) ...
+    vec4 hist_proj;
+    vec4 m0;
+    vec4 m1;
+    vec4 m2;
+    vec4 tune;
+    vec4 range;
+    vec2 depth_uv;
+    uint size;
+    uint flags;
+    uint origin;
+    uint win_min;
+    uint win_max;
+    float cab_inv_m; // (LITE's pad) 1 / the cabin depth (m); the cabin rows below
+    vec4 cab0;       // the vehicle-rigid current view -> history view rows (as m0..m2)
+    vec4 cab1;
+    vec4 cab2;
+} pc;
+const uint kReset=1u;
+const uint kUnorm=4u;
+const uint kCubic=128u;
+const uint kNoDepth=256u;
+const uint kApplyOut=512u;
+const uint kL2Cabin=2048u;  // nd_taa_lite2_logic.h kNdTaaL2FlagCabin
+const float kWeightScale=16.0,kMaxWeight=15.0;
+layout(constant_id=0) const bool kHalf=false;
+#ifdef ND_TAA_L2_FRAG
+layout(location=0) out vec4 oHist;
+layout(location=1) out vec4 oEye;
+// the history store and the eye's colour (rgb = the history's, a = the scene's alpha)
+void StoreLite(ivec2 p,vec4 hist,float scene_a){
+    oHist=hist;
+    oEye=vec4(hist.rgb,scene_a);
+}
+#endif
+void CountFull(bool used,float ma,float near,float b,float n_new){}  // (no lite_stats in the fragment pass)
+bool ReprojectL2(ivec2 p,float w_c,out vec2 hp);  // (below the include: the cabin-aware reprojection)
+bool CabinFrame(){return (pc.flags&kL2Cabin)!=0u;}
+#define ND_TAA_L2 1
+#define ND_LITE_REPROJECT(p,w_c,hp) ReprojectL2(p,w_c,hp)
+#define ND_LITE_NEAR(w_c) (CabinFrame()?0.0:smoothstep(0.8*pc.range.x,pc.range.x,w_c))
+#include "nd_taa_lite_math.glsl"
+// The reprojection of the include's Reproject with the rows given (the world rows pc.m0..2 or the cabin rows).
+bool ReprojectRows(ivec2 p,float w_c,vec4 r0,vec4 r1,vec4 r2,out vec2 hp){
+    hp=vec2(0.0);
+    const vec3 dir=vec3(pc.ray.x*(float(p.x)+0.5)+pc.ray.y,pc.ray.z*(float(p.y)+0.5)+pc.ray.w,-1.0);
+    const vec3 v=vec3(dot(r0.xyz,dir),dot(r1.xyz,dir),dot(r2.xyz,dir))+vec3(r0.w,r1.w,r2.w)*w_c;
+    const float pz=-v.z;
+    if(!(pz>1e-6))return false;
+    hp=vec2(pc.hist_proj.x*(v.x/pz)+pc.hist_proj.y,pc.hist_proj.z*(v.y/pz)+pc.hist_proj.w);
+    return true;
+}
+// Cabin pixels (a cabin frame, nearer than 1.25 x the cabin depth: the whole near-field ramp) take the cabin rows; every
+// other pixel the include's Reproject (pc.m0..2) itself.
+bool ReprojectL2(ivec2 p,float w_c,out vec2 hp){
+    if(CabinFrame()&&w_c>0.8*pc.cab_inv_m)return ReprojectRows(p,w_c,pc.cab0,pc.cab1,pc.cab2,hp);
+    return Reproject(p,w_c,hp);
+}
+#ifdef ND_TAA_L2_FRAG
+void main(){
+    const ivec2 p=ivec2(gl_FragCoord.xy);
+    if(any(lessThan(p,ivec2(pc.win_min&0xFFFFu,pc.win_min>>16u)))||any(greaterThanEqual(p,ivec2(pc.win_max&0xFFFFu,pc.win_max>>16u)))){
+        const vec4 raw=texelFetch(eyeColor,p,0);
+        StoreLite(p,vec4(raw.rgb,0.0),raw.a);  // the passthrough: E = the scene texel, history weight 0
+    }else{
+        if(kHalf)resolveHalf(p);else resolveFull(p);
+    }
+}
+#endif

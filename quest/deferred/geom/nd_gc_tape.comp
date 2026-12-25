@@ -1,0 +1,383 @@
+// R7 v2 D3, pass T: each (entry, eye) work item replays the module's tape paths
+// (quest/deferred/nd_slice_tape.h format) on the draw's bank bytes and the eye's block; the first
+// path whose guards and run-time checks pass writes NdGcXform (c, W) and status = path + 1; none:
+// status 0 (the eye keeps the whole draw). Mirror: nd_slice_tape.h NdTapeSetRunFloat, bit for bit.
+//
+// (Adreno): NO dynamically indexed private memory. The earlier version kept the 32 tape registers as
+// a private NdAff[32] (1.9 KB per thread, indexed by the operand): the Quest 3 compiler took 315 s
+// and the dispatch wrote nothing (kgsl write translation faults in BR_SP = private-memory stores).
+// Now:
+//   - the register file lives in global memory (pc.tregs, nd_gcull_types.h kNdGcT*): one 2 KB
+//     slot per T thread (kNdGcTThreads = 2048: 4 MB), 64 bytes per register, 4 uvec4 loads /
+//     stores (bit casts: the bits are moved, never converted);
+//   - persistent threads: thread g < kNdGcTThreads takes the work items g, g + T, g + 2T, ...
+//     (T = min(dispatched threads, kNdGcTThreads)), so the slot buffer is fixed-size;
+//   - a register never written by this path reads as the zero form (bit mask, no clearing stores);
+//     the result of the previous op is forwarded without a load when it is the operand;
+//   - one fetch site per operand slot (a, b, c fetched once per op, only the slots the op uses),
+//     bank selection by compare/select (no uvec2[3] array), position components by select;
+//   - every local NdAff is indexed by constants only (unrolled loops).
+// The arithmetic (NdAddF / NdMulF / NdDivF / NdConstUnary, guards, outputs) is 's, operation for
+// operation: the fp32 mirror is unchanged.
+// Built by quest/tools/nd/build_gc_shaders.sh into nd_gc_tape_comp_spv.h.
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "nd_gc_common.glsl"
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(buffer_reference, std430, buffer_reference_align = 16) coherent buffer NdQ { uvec4 v; };
+
+struct NdAff {
+  float c[5];
+  float m[5];
+  float e[5];
+};
+
+const uint kTOut = 16u, kTGWord = 32u, kTGBool = 33u, kTGFToI = 34u, kTGFCmp = 35u, kTGBits = 36u;
+const uint kTapeRegs = 32u, kHeaderWords = 4u;
+const uint kTThreads = 2048u, kTRegBytes = 64u;  // nd_gcull_types.h kNdGcTThreads / kNdGcTRegBytes
+
+// The work item's sources.
+uvec2 g_bank0, g_bank1, g_bank2;
+uint g_size0, g_size1, g_size2;
+uvec2 g_eye;   // the eye block (28 floats)
+uvec2 g_regs;  // this thread's register slot
+uint g_written;  // registers written by the current path (bit r)
+uint g_prev_dst;  // register of the previous op's result (kTapeRegs: none)
+NdAff g_prev;
+
+void NdZero(inout NdAff f) {
+  for (int k = 0; k < 5; ++k) {
+    f.c[k] = 0.0;
+    f.m[k] = 0.0;
+    f.e[k] = 0.0;
+  }
+}
+bool NdIsConst(NdAff f) {
+  for (int k = 0; k < 4; ++k)
+    if (f.c[k] != 0.0 || f.m[k] != 0.0 || f.e[k] != 0.0) return false;
+  return true;
+}
+bool NdFormOk(NdAff f) {
+  for (int k = 0; k < 5; ++k)
+    if (!NdOk(f.c[k]) || !NdOk(f.m[k]) || !NdOk(f.e[k])) return false;
+  return true;
+}
+bool NdConst(float v, out NdAff r) {
+  NdZero(r);
+  if (NdDenormal(v)) {  // 0 +- 2^-120
+    r.e[4] = kTiny;
+    return true;
+  }
+  r.c[4] = v;
+  r.m[4] = NdAbs(v);
+  return NdOk(v);
+}
+bool NdAddF(NdAff a, NdAff b, bool sub, out NdAff r) {
+  NdZero(r);
+  for (int k = 0; k < 5; ++k) {
+    r.c[k] = sub ? a.c[k] - b.c[k] : a.c[k] + b.c[k];
+    const float m = a.m[k] + b.m[k];
+    r.m[k] = m * kUp;
+    const float mag = (m + a.e[k]) + b.e[k];
+    float e = (a.e[k] + b.e[k]) + kU21 * mag;
+    if (k == 4 || mag != 0.0) e = e + kTiny;
+    r.e[k] = e * kUp;
+  }
+  if (NdIsConst(r)) r.m[4] = NdAbs(r.c[4]);
+  return NdFormOk(r);
+}
+bool NdMulF(NdAff a, NdAff b, out NdAff r) {
+  NdZero(r);
+  const bool ca = NdIsConst(a), cb = NdIsConst(b);
+  if (!ca && !cb) return false;
+  NdAff k = ca ? a : b;
+  NdAff x = ca ? b : a;
+  const float kv = k.c[4], ke = k.e[4], ka = NdAbs(kv);
+  const float kk = ka + ke;
+  for (int i = 0; i < 5; ++i) {
+    r.c[i] = kv * x.c[i];
+    r.m[i] = (ka * x.m[i]) * kUp;
+    const float mag = x.m[i] + x.e[i];
+    float e = (ka * x.e[i] + ke * mag) + kU21 * (kk * mag);
+    if (i == 4 || (kk != 0.0 && mag != 0.0)) e = e + kTiny;
+    r.e[i] = e * kUp;
+  }
+  if (NdIsConst(r)) r.m[4] = NdAbs(r.c[4]);
+  return NdFormOk(r);
+}
+bool NdDivF(NdAff a, NdAff b, out NdAff r) {
+  NdZero(r);
+  if (!NdIsConst(b)) return false;
+  const float kv = b.c[4], ke = b.e[4], ka = NdAbs(kv);
+  if (!(ka > 2.0 * ke) || !NdDomain(ka)) return false;
+  const float low = (ka - ke) * kDown22;
+  if (!NdDomain(low)) return false;
+  const float inv = NdRcp(kv);
+  const float rka = NdRcp(ka) * kUp18;
+  const float rlow = NdRcp(low) * kUp18;
+  const float kr = rka * rlow;
+  for (int i = 0; i < 5; ++i) {
+    const float mag = a.m[i] + a.e[i];
+    r.c[i] = a.c[i] * inv;
+    r.m[i] = (a.m[i] * rka) * kUp;
+    float e = (a.e[i] * rlow + (mag * ke) * kr) + kU19 * (mag * rlow);
+    if (i == 4 || mag != 0.0) e = e + kTiny;
+    r.e[i] = e * kUp;
+  }
+  if (NdIsConst(r)) r.m[4] = NdAbs(r.c[4]);
+  return NdFormOk(r);
+}
+bool NdConstUnary(float fv, float slope, float e, float rel, out NdAff r) {
+  NdZero(r);
+  r.c[4] = fv;
+  r.m[4] = NdAbs(fv);
+  const float err = (slope * e + rel * NdAbs(fv)) + kTiny;
+  r.e[4] = err * kUp;
+  return NdFormOk(r);
+}
+
+// ---- the register file (global memory, 16 words per register: c0..4 m0..4 e0..4 pad) ----
+NdAff NdRegLoad(uint p) {
+  const uvec2 at = NdAdd(g_regs, p * kTRegBytes);
+  const uvec4 q0 = NdQ(at).v, q1 = NdQ(NdAdd(at, 16u)).v, q2 = NdQ(NdAdd(at, 32u)).v, q3 = NdQ(NdAdd(at, 48u)).v;
+  NdAff f;
+  f.c[0] = uintBitsToFloat(q0.x);
+  f.c[1] = uintBitsToFloat(q0.y);
+  f.c[2] = uintBitsToFloat(q0.z);
+  f.c[3] = uintBitsToFloat(q0.w);
+  f.c[4] = uintBitsToFloat(q1.x);
+  f.m[0] = uintBitsToFloat(q1.y);
+  f.m[1] = uintBitsToFloat(q1.z);
+  f.m[2] = uintBitsToFloat(q1.w);
+  f.m[3] = uintBitsToFloat(q2.x);
+  f.m[4] = uintBitsToFloat(q2.y);
+  f.e[0] = uintBitsToFloat(q2.z);
+  f.e[1] = uintBitsToFloat(q2.w);
+  f.e[2] = uintBitsToFloat(q3.x);
+  f.e[3] = uintBitsToFloat(q3.y);
+  f.e[4] = uintBitsToFloat(q3.z);
+  return f;
+}
+void NdRegStore(uint p, NdAff f) {
+  const uvec2 at = NdAdd(g_regs, p * kTRegBytes);
+  NdQ(at).v = uvec4(floatBitsToUint(f.c[0]), floatBitsToUint(f.c[1]), floatBitsToUint(f.c[2]), floatBitsToUint(f.c[3]));
+  NdQ(NdAdd(at, 16u)).v =
+      uvec4(floatBitsToUint(f.c[4]), floatBitsToUint(f.m[0]), floatBitsToUint(f.m[1]), floatBitsToUint(f.m[2]));
+  NdQ(NdAdd(at, 32u)).v =
+      uvec4(floatBitsToUint(f.m[3]), floatBitsToUint(f.m[4]), floatBitsToUint(f.e[0]), floatBitsToUint(f.e[1]));
+  NdQ(NdAdd(at, 48u)).v = uvec4(floatBitsToUint(f.e[2]), floatBitsToUint(f.e[3]), floatBitsToUint(f.e[4]), 0u);
+}
+
+bool NdRead32(uint bank, uint word, out uint v) {
+  v = 0u;
+  const uint o = word * 4u;
+  const uvec2 base = bank == 0u ? g_bank0 : (bank == 1u ? g_bank1 : g_bank2);
+  const uint size = bank == 0u ? g_size0 : (bank == 1u ? g_size1 : g_size2);
+  if (bank > 2u || NdNull(base) || o + 4u > size) return false;
+  v = NdLd(base, o);
+  return true;
+}
+bool NdReadLoc(uint operand, out uint v) {
+  v = 0u;
+  if ((operand & 0xC000u) == 0x8000u) return NdRead32((operand >> 12) & 3u, operand & 0xFFFu, v);
+  if ((operand & 0xC000u) == 0xC000u && (operand & 0x3FFFu) < 28u) {
+    v = NdLd(g_eye, (operand & 0x3FFFu) * 4u);
+    return true;
+  }
+  return false;
+}
+bool NdFetch(uvec2 lit, uint lits, uint operand, out NdAff f) {
+  NdZero(f);
+  const uint kind = operand & 0xC000u, p = operand & 0x3FFFu;
+  if (kind == 0u) {
+    if (p >= kTapeRegs) return false;
+    if (p == g_prev_dst) {
+      f = g_prev;
+    } else if ((g_written & (1u << p)) != 0u) {
+      f = NdRegLoad(p);
+    }  // else: a register this path never wrote is the zero form (cleared all 32)
+    return true;
+  }
+  if (kind == 0x4000u) {
+    if (p >= lits) return false;
+    f.c[4] = NdLdF(lit, 12u * p);
+    f.m[4] = NdLdF(lit, 12u * p + 4u);
+    f.e[4] = NdLdF(lit, 12u * p + 8u);
+    return true;
+  }
+  if (kind == 0x8000u) {
+    uint v;
+    return NdRead32(p >> 12, p & 0xFFFu, v) && NdConst(uintBitsToFloat(v), f);
+  }
+  if (p < 28u) return NdConst(NdLdF(g_eye, p * 4u), f);
+  if (p >= 32u && p < 36u) {
+    for (uint k = 0u; k < 4u; ++k) {
+      f.c[k] = p - 32u == k ? 1.0 : 0.0;
+      f.m[k] = p - 32u == k ? 1.0 : 0.0;
+    }
+    return true;
+  }
+  return false;
+}
+
+// One path at `path` (words): writes the xform at `xf` as it goes; false = no path.
+bool NdRunPath(uvec2 path, uint path_words, uvec2 xf) {
+  if (path_words < kHeaderWords) return false;
+  const uint ops = NdLd(path, 0u), lits = NdLd(path, 4u);
+  if (kHeaderWords + 2u * ops + 3u * lits > path_words) return false;
+  const uvec2 lit = NdAdd(path, 4u * (kHeaderWords + 2u * ops));
+  g_written = 0u;
+  g_prev_dst = kTapeRegs;
+  uint outs = 0u;
+  for (uint i = 0u; i < ops; ++i) {
+    const uint w0 = NdLd(path, 4u * (kHeaderWords + 2u * i)), w1 = NdLd(path, 4u * (kHeaderWords + 2u * i + 1u));
+    const uint op = w0 & 0xFFu, dst = (w0 >> 8) & 0xFFu, a = w0 >> 16, b = w1 & 0xFFFFu, c = w1 >> 16;
+    // Operand slots: a for every op but GWORD / GBOOL (a location), b for the binary ops and
+    // GFCMP (w1 & 0xFFFF), c for CLAMP. A failing fetch fails the op either way (fetched in the
+    // op's && chain: same verdict, the fetches have no side effect).
+    const bool use_a = op != kTGWord && op != kTGBool;
+    const bool use_b = op <= 3u || op == 9u || op == 10u || op == 11u || op == kTGFCmp;
+    const bool use_c = op == 11u;
+    NdAff x, y, z, r;
+    NdZero(x);
+    NdZero(y);
+    NdZero(z);
+    NdZero(r);
+    bool ok = op <= 11u || op == kTOut || (op >= kTGWord && op <= kTGBits);
+    if (ok && use_a) ok = NdFetch(lit, lits, a, x);
+    if (ok && use_b) ok = NdFetch(lit, lits, b, y);
+    if (ok && use_c) ok = NdFetch(lit, lits, c, z);
+    if (!ok) return false;
+    if (op <= 1u) {
+      ok = NdAddF(x, y, op == 1u, r);
+    } else if (op == 2u) {
+      ok = NdMulF(x, y, r);
+    } else if (op == 3u) {
+      ok = NdDivF(x, y, r);
+    } else if (op == 4u) {
+      r = x;
+      for (int k = 0; k < 5; ++k) r.c[k] = -r.c[k];
+    } else if (op <= 8u) {  // sqrt rsqrt floor abs
+      ok = NdIsConst(x);
+      if (ok) {
+        const float v = x.c[4], e = x.e[4];
+        if (op == 8u) {
+          ok = NdConstUnary(NdAbs(v), 1.0, e, 0.0, r);
+        } else {
+          const float lo = NdLo(v, e), hi = NdHi(v, e);
+          if (op == 7u) {
+            const float fl = floor(lo);
+            ok = floor(hi) == fl && NdConst(fl, r);
+          } else {
+            ok = lo > 0.0 && NdDomain(lo) && NdDomain(v);
+            if (ok) {
+              const float rl = NdRsqrt(lo) * kUp18;
+              if (op == 5u) {
+                const float s = v * NdRsqrt(v);
+                ok = NdConstUnary(s, 0.5 * rl, e, kU19, r);
+              } else {
+                const float slope = (((0.5 * rl) * rl) * rl) * kUp;
+                ok = NdConstUnary(NdRsqrt(v), slope, e, kU19, r);
+              }
+            }
+          }
+        }
+      }
+    } else if (op <= 11u) {  // min max clamp
+      ok = NdIsConst(x) && NdIsConst(y) && (op != 11u || NdIsConst(z));
+      if (ok) {
+        float v, e;
+        if (op == 11u) {
+          v = NdMin(NdMax(x.c[4], y.c[4]), z.c[4]);
+          e = NdMax(NdMax(x.e[4], y.e[4]), z.e[4]);
+        } else {
+          v = op == 10u ? NdMax(x.c[4], y.c[4]) : NdMin(x.c[4], y.c[4]);
+          e = NdMax(x.e[4], y.e[4]);
+        }
+        ok = NdConstUnary(v, 1.0, e, 0.0, r);
+      }
+    } else if (op == kTOut) {
+      ok = dst < 4u;
+      if (ok) {
+        for (int k = 0; k < 5; ++k) {
+          const float wv = (4.0 * x.e[k] + kWPad * x.m[k]) * kUp;
+          const float wk = k < 4 ? wv + kPUnit : wv;
+          NdSt(xf, 4u * (dst * 5u + uint(k)), floatBitsToUint(x.c[k]));
+          NdSt(xf, 80u + 4u * (dst * 5u + uint(k)), floatBitsToUint(wk));
+          ok = ok && NdOk(x.c[k]) && NdOk(wk);
+        }
+        if (ok) outs |= 1u << dst;
+      }
+    } else if (op == kTGWord || op == kTGBool) {
+      uint v;
+      ok = NdReadLoc(a, v) && (op == kTGWord ? v == w1 : uint(v != 0u) == w1);
+    } else if (op == kTGFToI) {
+      ok = NdIsConst(x);
+      if (ok) {
+        const float lo = trunc(NdLo(x.c[4], x.e[4])), hi = trunc(NdHi(x.c[4], x.e[4]));
+        ok = lo == hi && NdAbs(lo) < 16777216.0 && int(lo) == int(w1);
+      }
+    } else if (op == kTGFCmp) {
+      ok = NdIsConst(x) && NdIsConst(y);
+      if (ok) {
+        const float xl = NdLo(x.c[4], x.e[4]), xh = NdHi(x.c[4], x.e[4]);
+        const float yl = NdLo(y.c[4], y.e[4]), yh = NdHi(y.c[4], y.e[4]);
+        int res = -1;
+        const uint cls = dst & 7u;
+        if (cls == 0u) res = (xl == xh && yl == yh) ? int(xl == yl) : (xh < yl || yh < xl) ? 0 : -1;
+        else if (cls == 1u) res = (xl == xh && yl == yh) ? int(xl != yl) : (xh < yl || yh < xl) ? 1 : -1;
+        else if (cls == 2u) res = xh < yl ? 1 : xl >= yh ? 0 : -1;
+        else if (cls == 3u) res = xl > yh ? 1 : xh <= yl ? 0 : -1;
+        else if (cls == 4u) res = xh <= yl ? 1 : xl > yh ? 0 : -1;
+        else res = xl >= yh ? 1 : xh < yl ? 0 : -1;
+        ok = res >= 0 && res == int((dst >> 3) & 1u);
+      }
+    } else {  // kTGBits
+      ok = NdIsConst(x) && x.e[4] == 0.0 && floatBitsToUint(x.c[4]) == w1;
+    }
+    if (!ok) return false;
+    if (op < kTOut) {
+      if (dst >= kTapeRegs) return false;
+      // The previous result goes to memory only when the next result displaces it.
+      if (g_prev_dst < kTapeRegs && g_prev_dst != dst) {
+        NdRegStore(g_prev_dst, g_prev);
+        g_written |= 1u << g_prev_dst;
+      }
+      g_prev = r;
+      g_prev_dst = dst;
+      g_written |= 1u << dst;
+    }
+  }
+  return outs == 15u;
+}
+
+void main() {
+  const uint g = gl_GlobalInvocationID.x;
+  const uint threads = min(gl_NumWorkGroups.x * 64u, kTThreads);
+  if (g >= threads) return;
+  g_regs = NdAdd(pc.tregs, g * (kTapeRegs * kTRegBytes));
+  for (uint id = g; id < 2u * pc.entry_count; id += threads) {
+    const uint e = id >> 1, eye = id & 1u;
+    g_bank0 = uvec2(NdEntryWord(e, kEBank), NdEntryWord(e, kEBank + 4u));
+    g_bank1 = uvec2(NdEntryWord(e, kEBank + 8u), NdEntryWord(e, kEBank + 12u));
+    g_bank2 = uvec2(NdEntryWord(e, kEBank + 16u), NdEntryWord(e, kEBank + 20u));
+    const uint s01 = NdEntryWord(e, kEBankSize01);
+    g_size0 = s01 & 0xFFFFu;
+    g_size1 = s01 >> 16;
+    g_size2 = NdEntryWord(e, kEBankSize2) & 0xFFFFu;
+    g_eye = NdAdd(pc.eyes, NdEntryWord(e, kEEyePair) * 224u + eye * 112u);
+    const uvec2 set = NdAdd(pc.tapes, NdEntryWord(e, kETape));
+    const uvec2 xf = NdAdd(pc.xforms, id * kXformBytes);
+    // (No register file bound: no path for anyone, the eyes keep their draws.)
+    const uint paths = NdNull(pc.tregs) ? 0u : min(NdLd(set, 0u), 4u);
+    uint status = 0u;
+    for (uint i = 0u; i < paths && status == 0u; ++i) {
+      const uint at = NdLd(set, 4u * (1u + i));
+      // (The set's size is not stored: a path is bounded by its own header; 1 << 20 words.)
+      if (NdRunPath(NdAdd(set, 4u * at), 1u << 20, xf)) status = i + 1u;
+    }
+    NdSt(pc.status, 4u * id, status);
+  }
+}

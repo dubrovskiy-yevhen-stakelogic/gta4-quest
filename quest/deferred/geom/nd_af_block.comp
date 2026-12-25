@@ -1,0 +1,153 @@
+// R7 v2 A-full, step S8: builds this frame's new blocks in ONE dispatch of the pre-command buffer
+// (quest/deferred/nd_af_block.inc NdAfBlockSubmitList). Compiled by quest/tools/nd/build_af_block_shader.sh
+// into nd_af_block_comp.h (kNdAfBlockSpv).
+//
+// A block (quest/deferred/nd_af_block_plan.h NdAfBlockLayout) is, from its allocation start:
+//   VB  vertices [min_j, max_j] of member j, members one after another from vbase_j
+//       (stride bytes per vertex, the stock vertex input reads it as binding s);
+//   ID  uint16 per block vertex = j, the member's ordinal in the block (VK_FORMAT_R16_UINT);
+//   IB' idx' = vbase_j + (idx - min_j) for every index of member j, members one after another
+//       from ibase_j; uint16 when the block has <= 65535 vertices, else uint32.
+// Every invocation produces ONE 32-bit word of one block's VB, ID or IB' (two uint16 halves may
+// belong to two members: no invocation shares a word with another, so no atomics). Words are
+// numbered over all blocks of the dispatch: block b owns [word_base_b, word_base_b + vb_words +
+// id_words + ib_words). Sources and destinations are buffer device addresses (BDA in compute is
+// allowed, the Adreno link lesson concerns VS); every pointer is made from a uvec2 right before its one load
+// or store (no pointer phi, adreno-psb-phi-link-bug).
+// Source VB: 4-byte aligned, stride % 4 == 0 (the planner refuses others). SH3: a compact (position-only)
+// member copies the block's stride_words of each vertex from a source vertex of job.src_stride_words words (0:
+// the same as the block's: whole vertices, the S8 behaviour). Source IB: uint16 host-endian indices, 2-byte
+// aligned: the aligned word around each index is read (the source buffers are 4-byte multiples, so the read
+// never leaves the buffer).
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer NdRd { uint v; };
+layout(buffer_reference, std430, buffer_reference_align = 4) writeonly buffer NdWr { uint v; };
+
+// nd_af_block_plan.h NdAfGpuBlock (64 bytes).
+struct NdBlk {
+  uvec2 dst_vb, dst_id, dst_ib;
+  uint job_first, job_count;
+  uint vb_words, id_words, ib_words;
+  uint word_base;
+  uint stride_words;
+  uint flags;  // bit 0: IB' uint32
+  uint vertices, indices;
+};
+// nd_af_block_plan.h NdAfGpuJob (48 bytes).
+struct NdJob {
+  uvec2 src_vb;  // first byte of vertex min_j of the member
+  uvec2 src_ib;  // first byte of the member's first index (uint16)
+  uint vbase, vcount, ibase, icount;
+  uint min_index, j;
+  uint src_stride_words;  // Source vertex stride in words; 0 = stride_words (whole vertices)
+  uint pad1;
+};
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer NdBlocks { NdBlk b[]; };
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer NdJobs { NdJob j[]; };
+
+layout(push_constant) uniform NdPush {
+  uvec2 blocks;
+  uvec2 jobs;
+  uint block_count;
+  uint total_words;
+  uint groups_x;
+  uint pad;
+} pc;
+
+uvec2 NdAdd(uvec2 a, uint bytes) {
+  uint carry;
+  const uint lo = uaddCarry(a.x, bytes, carry);
+  return uvec2(lo, a.y + carry);
+}
+
+uint NdLoad(uvec2 address) { return NdRd(address).v; }
+void NdStore(uvec2 address, uint value) { NdWr(address).v = value; }
+
+// The source uint16 at a 2-byte aligned address.
+uint NdLoadHalf(uvec2 address) {
+  const uint word = NdLoad(uvec2(address.x & ~3u, address.y));
+  return (address.x & 2u) != 0u ? word >> 16 : word & 0xFFFFu;
+}
+
+// The last job of block `blk` whose start (vbase or ibase) is <= `at` (jobs sorted by both).
+uint NdFindJobByVertex(NdBlk blk, uint at) {
+  uint lo = blk.job_first, hi = blk.job_first + blk.job_count - 1u;
+  while (lo < hi) {
+    const uint mid = (lo + hi + 1u) >> 1;
+    if (NdJobs(pc.jobs).j[mid].vbase <= at) lo = mid; else hi = mid - 1u;
+  }
+  return lo;
+}
+uint NdFindJobByIndex(NdBlk blk, uint at) {
+  uint lo = blk.job_first, hi = blk.job_first + blk.job_count - 1u;
+  while (lo < hi) {
+    const uint mid = (lo + hi + 1u) >> 1;
+    if (NdJobs(pc.jobs).j[mid].ibase <= at) lo = mid; else hi = mid - 1u;
+  }
+  return lo;
+}
+
+// idx' of block index `at` (member job `ji`).
+uint NdIndex(uint ji, uint at) {
+  const NdJob job = NdJobs(pc.jobs).j[ji];
+  const uint idx = NdLoadHalf(NdAdd(job.src_ib, (at - job.ibase) * 2u));
+  return job.vbase + (idx - job.min_index);
+}
+
+void main() {
+  const uint g = (gl_WorkGroupID.y * pc.groups_x + gl_WorkGroupID.x) * 64u + gl_LocalInvocationID.x;
+  if (g >= pc.total_words || pc.block_count == 0u) return;
+  // The block owning word g (last block with word_base <= g).
+  uint lo = 0u, hi = pc.block_count - 1u;
+  while (lo < hi) {
+    const uint mid = (lo + hi + 1u) >> 1;
+    if (NdBlocks(pc.blocks).b[mid].word_base <= g) lo = mid; else hi = mid - 1u;
+  }
+  const NdBlk blk = NdBlocks(pc.blocks).b[lo];
+  uint w = g - blk.word_base;
+  if (w < blk.vb_words) {
+    // VB: word k of block vertex v.
+    const uint v = w / blk.stride_words, k = w - v * blk.stride_words;
+    const uint ji = NdFindJobByVertex(blk, v);
+    const NdJob job = NdJobs(pc.jobs).j[ji];
+    // SH3 (nd_af_shadow_plan.h NdShSpanOf): a compact member keeps stride_words of each source
+    // vertex of src_stride_words (src_vb points at the first kept byte of vertex min_j).
+    const uint src_stride = job.src_stride_words != 0u ? job.src_stride_words : blk.stride_words;
+    const uint value = NdLoad(NdAdd(job.src_vb, ((v - job.vbase) * src_stride + k) * 4u));
+    NdStore(NdAdd(blk.dst_vb, w * 4u), value);
+    return;
+  }
+  w -= blk.vb_words;
+  if (w < blk.id_words) {
+    // ID: block vertices 2w (low half) and 2w + 1 (high half).
+    uint value = 0u;
+    for (uint h = 0u; h < 2u; ++h) {
+      const uint v = w * 2u + h;
+      if (v < blk.vertices) {
+        const uint ji = NdFindJobByVertex(blk, v);
+        value |= (NdJobs(pc.jobs).j[ji].j & 0xFFFFu) << (16u * h);
+      }
+    }
+    NdStore(NdAdd(blk.dst_id, w * 4u), value);
+    return;
+  }
+  w -= blk.id_words;
+  if (w >= blk.ib_words) return;
+  if ((blk.flags & 1u) != 0u) {
+    // IB' uint32: index w.
+    NdStore(NdAdd(blk.dst_ib, w * 4u), NdIndex(NdFindJobByIndex(blk, w), w));
+    return;
+  }
+  // IB' uint16: indices 2w (low half) and 2w + 1 (high half).
+  uint value = 0u;
+  for (uint h = 0u; h < 2u; ++h) {
+    const uint at = w * 2u + h;
+    if (at < blk.indices) value |= (NdIndex(NdFindJobByIndex(blk, at), at) & 0xFFFFu) << (16u * h);
+  }
+  NdStore(NdAdd(blk.dst_ib, w * 4u), value);
+}
