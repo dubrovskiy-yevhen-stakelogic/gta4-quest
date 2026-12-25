@@ -99,6 +99,7 @@ if(ANDROID)
                                         # DIVING: + sub_826811D0 (buoyancy) / sub_8243C668 (player in the water).
                                         "${GTA4_QUEST_ROOT}/vr/gta4_vr_swim.cpp"
                                         # CLIMB BY HAND: ledges out of the water, ladders.
+                                        "${GTA4_QUEST_ROOT}/vr/gta4_vr_car_phone.cpp"
                                         "${GTA4_QUEST_ROOT}/vr/gta4_vr_climb.cpp"
                                         # actions: RDR1 controls sub_828CC9D0 (pad) / AUTO COVER sub_823C91E8.
                                         "${GTA4_QUEST_ROOT}/vr/gta4_vr_actions.cpp"

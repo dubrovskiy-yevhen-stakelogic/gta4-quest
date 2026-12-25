@@ -27,6 +27,10 @@ constexpr uint32_t kHandbrakeLB = 16u, kHandbrakeRB = 32u;
 // reaches for the wheel), A = the handbrake button (vr_drive_hb) whether a hand holds the wheel or not, and drive-by
 // FIRE (LB in GTA IV) = SA's DEFAULT drive-by: B with exactly one grip squeezed (>= 0.55, the other < 0.55).
 constexpr uint32_t kOwnGrips = 64u;
+// The phone is up: A selects / answers, B goes back / hangs up. The game does the same: its pad-A handbrake (action 45) is off
+// while the phone exists (sub_82378E20). The grips stay masked.
+constexpr uint32_t kPhone = 512u;
+constexpr uint32_t kPhoneCall = 1024u;  // a call runs (kPhone set too): A is the handbrake as well
 constexpr uint16_t kPadLB = 0x0100, kPadRB = 0x0200, kPadA = 0x1000, kPadB = 0x2000;  // XInput
 
 struct GripOwner {
@@ -94,6 +98,7 @@ inline uint16_t DriveByButtons(uint16_t buttons, uint32_t flags, float grip_l, f
 //    that closed it (= the game's pause menu) no longer leak into the game after the close.
 // Outside the menu nothing changes: the C1 rules above (grips never LB / RB, A = handbrake, B + one grip = drive-by).
 inline uint16_t GameButtons(uint16_t real, bool drive_on, uint32_t flags, float grip_l, float grip_r) {
+  if (flags & kPhone) return real;
   return HandbrakeButtons(DriveByButtons(real, flags, grip_l, grip_r), drive_on, flags);
 }
 struct MenuCarry {
@@ -104,17 +109,46 @@ struct MenuCarry {
     return uint16_t(real & ~held);
   }
 };
+// The phone in a vehicle (kPhone): A / B go to it unchanged. A press that began before it came up (A = handbrake) does not
+// select in it, and the press that closed it is not the handbrake / drive-by afterwards: kept from the game until released.
+struct PhoneCarry {
+  bool up = false;
+  MenuCarry before, after;
+  uint16_t Step(uint16_t real, bool drive_on, uint32_t flags, float grip_l, float grip_r) {
+    constexpr uint16_t kAB = kPadA | kPadB;
+    const bool now = (flags & kPhone) != 0;
+    if (now && !up) before.Took(uint16_t(real & kAB));
+    up = now;
+    if (now) {
+      after.Took(uint16_t(real & kAB));
+      const uint16_t out = before.Pass(real);
+      // the handbrake: held when the phone came up, or during a call (the game's own pad-A handbrake is off then)
+      const uint16_t brake = uint16_t((before.held | ((flags & kPhoneCall) ? real : 0)) & kPadA);
+      return uint16_t(out | (brake ? HandbrakeButtons(kPadA, drive_on, flags) & ~kPadA : 0));
+    }
+    return GameButtons(after.Pass(real), drive_on, flags, grip_l, grip_r);
+  }
+};
+// The grip of the hand that holds the phone is no pad button: from kPhone until that squeeze is released.
+struct PhoneGrip {
+  bool held = false;
+  bool Step(bool down, uint32_t flags) {
+    held = down && (held || (flags & kPhone) != 0);
+    return held;
+  }
+};
 // One pad read: `menu(buttons)` gets the real buttons and returns true when the menu took the input (open); the result
 // is the game's buttons (0 while the menu takes the input: the caller sends an idle pad).
 struct PadRoute {
   MenuCarry carry;
+  PhoneCarry phone;
   template <class Menu>
   uint16_t Step(uint16_t real, bool drive_on, uint32_t flags, float grip_l, float grip_r, Menu&& menu) {
     if (menu(real)) {
       carry.Took(real);
       return 0;
     }
-    return GameButtons(carry.Pass(real), drive_on, flags, grip_l, grip_r);
+    return phone.Step(carry.Pass(real), drive_on, flags, grip_l, grip_r);
   }
 };
 

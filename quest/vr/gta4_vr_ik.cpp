@@ -28,6 +28,8 @@
 
 #include "xr_cutscene_logic.h"  // VR-HUD3: quest_cutscene::g_fp_player (HideHead)
 #include "gta4_init.h"
+#include "gta4_vr_car_phone.h"
+#include "gta4_vr_guest_call.h"
 #include "gta4_vr_arm_aim.h"      // Derived wrist, RelTracker, the wrist pattern (all OFF by default)
 #include "gta4_vr_arm_body.h"   // RDR1 arm IK (pure glue + RDR1 VrArmIk.h)
 #include "gta4_vr_arm_log.h"    // The GTA4Arm summary line formats (one line per optional group)
@@ -1573,11 +1575,70 @@ void Gta4VrHookBMatrixSet(uint8_t* base, uint32_t skeleton, uint32_t lr) { HookB
 // The weapon object's per-frame update (G18:12361; reached only through the function table: virtual).
 // debug.gta4.vr_arm_wfollow 0 (default): the game's function only; 1: measure the placement against our wrist; 2:
 // re-place the player's weapon on our wrist.
-extern "C" void sub_823270D0(PPCContext& ctx, uint8_t* base) { WFollowWeaponUpdate(ctx, base); }
+// PHONE IN THE HAND IN A VEHICLE (gta4_vr_car_phone.h): the game's own placement (the live right wrist = our arm IK, the
+// phone's own offsets); none of the weapon follow / left hand / throw paths. Read only: is it at the wrist, is it visible.
+namespace {
+gta4_vr_armik::Vec3 g_phone_rel{};  // the object in the wrist's frame at its last placement (statistics)
+std::atomic<bool> g_phone_rel_ok{false};
+bool CarPhoneRel(const uint8_t* base, uint32_t obj, gta4_vr_armik::Vec3* rel) {
+  using namespace gta4_quest_vr;
+  gta4_vr_armik::Mat34 w, h;
+  if (!armrdr::GuestPtr(obj) || !gta4_vr_wprobe::WeaponMatrix(base, obj, &w) ||
+      !WfHand(base, g_player_skeleton.load(std::memory_order_relaxed), g_ik_index[kIkRHand].load(std::memory_order_relaxed), &h))
+    return false;
+  const float d[3] = {w.d.x - h.d.x, w.d.y - h.d.y, w.d.z - h.d.z};
+  const auto dot = [&](const gta4_vr_armik::Vec3& v) { return d[0] * v.x + d[1] * v.y + d[2] * v.z; };
+  *rel = {dot(h.a), dot(h.b), dot(h.c)};
+  return true;
+}
+void CarPhonePlaced(const uint8_t* base, uint32_t obj) {
+  namespace cp = gta4_vr_carphone;
+  gta4_vr_armik::Vec3 rel;
+  if (!CarPhoneRel(base, obj, &rel)) return;
+  const float cm = 100.0f * std::sqrt(rel.x * rel.x + rel.y * rel.y + rel.z * rel.z);
+  cp::g_hand_cm.store(cm, std::memory_order_relaxed);
+  g_phone_rel = rel;
+  g_phone_rel_ok.store(true, std::memory_order_release);
+  // the default offset is 12.4 cm from the wrist (0.115, 0.003, 0.045); at the seat instead of the hand it is farther
+  if (cm < 30.0f && (Load32(base + obj + 36) & 0x04000000u)) cp::g_placed_ms.store(cp::NowMs(), std::memory_order_relaxed);
+}
+}  // namespace
+// gta4_vr_head_hide.cpp sub_828CB038 (the player's bones are about to be skinned): did the wrist move after the placement?
+void Gta4VrCarPhoneSkinned(const uint8_t* base) {
+  namespace cp = gta4_vr_carphone;
+  const uint32_t obj = cp::InHand() ? cp::g_prop.load(std::memory_order_relaxed) : 0u;
+  gta4_vr_armik::Vec3 rel;
+  if (!obj || !g_phone_rel_ok.load(std::memory_order_acquire) || !CarPhoneRel(base, obj, &rel)) return;
+  const float x = rel.x - g_phone_rel.x, y = rel.y - g_phone_rel.y, z = rel.z - g_phone_rel.z;
+  const float mm = 1000.0f * std::sqrt(x * x + y * y + z * z);
+  if (mm > cp::g_drift_mm.load(std::memory_order_relaxed)) cp::g_drift_mm.store(mm, std::memory_order_relaxed);
+}
+extern "C" void sub_823270D0(PPCContext& ctx, uint8_t* base) {
+  const uint32_t obj = ctx.r3.u32;
+  if (gta4_vr_carphone::IsProp(obj)) [[unlikely]] {
+    const bool skipped = (Load32(base + obj + 36) & 0x80000000u) != 0;  // placed elsewhere (sub_823D6EE8): the call places nothing
+    // a left-hand bit left over from a drive-by would put it on the left bone
+    const uint32_t ped = gta4_quest_vr::PedPointer(base, gta4_quest_vr::g_player_ped.load(std::memory_order_relaxed));
+    const uint32_t f624 = armrdr::GuestPtr(ped) ? Load32(base + ped + 624) : 0u;
+    if (f624 & 0x40000000u) gta4_vr_guest::Store(base, ped + 624, f624 & ~0x40000000u);
+    __imp__sub_823270D0(ctx, base);
+    if (!skipped) CarPhonePlaced(base, obj);
+    return;
+  }
+  WFollowWeaponUpdate(ctx, base);
+}
 // the second placement of the same weapon (G25:17043, called directly by sub_822F3C90 G16:22852; it sets *(obj+36)
 // bit 31, which makes sub_823270D0 skip its placement). 0 (default): the game's function only;
 // 1: measured; 3: re-placed on our wrist too (2 re-places at sub_823270D0 only).
-extern "C" void sub_823D6EE8(PPCContext& ctx, uint8_t* base) { WFollowHandPlace(ctx, base); }
+extern "C" void sub_823D6EE8(PPCContext& ctx, uint8_t* base) {
+  if (gta4_vr_carphone::InHand() && gta4_vr_carphone::IsProp(Load32(base + ctx.r3.u32 + 20))) [[unlikely]] {
+    const uint32_t obj = Load32(base + ctx.r3.u32 + 20);
+    __imp__sub_823D6EE8(ctx, base);
+    CarPhonePlaced(base, obj);
+    return;
+  }
+  WFollowHandPlace(ctx, base);
+}
 // Render check: count the game's other bone-1232 weapon users (gta4_vr_arm_wfollow.h g_diag_*), nothing else.
 extern "C" void sub_82174F30(PPCContext& ctx, uint8_t* base) {
   wf::g_diag_f30.fetch_add(1, std::memory_order_relaxed);

@@ -4,7 +4,7 @@
 namespace quest_version {
 
 inline constexpr char kName[] = "GTA IV VR";
-inline constexpr char kVersion[] = "0.1.0";
+inline constexpr char kVersion[] = "0.1.1";
 // Updates and bug reports.
 inline constexpr char kProjectUrl[] = "https://github.com/dubrovskiy-yevhen-stakelogic/gta4-quest";
 

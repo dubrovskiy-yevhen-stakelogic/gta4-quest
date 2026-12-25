@@ -567,6 +567,7 @@ extern "C" void sub_828CC9D0(PPCContext& ctx, uint8_t* base) {
   in.now = now;
   in.stockFace = stock;
   g_pad.mapper.tuning.runHold = g_run.load(std::memory_order_relaxed) != 0;
+  g_pad.mapper.tuning.xHoldBit = quest_xr::HolsterGrips() ? bit::LB : bit::DpadRight;
   const uint32_t mapped_in = flags & ~(bit::L3 | bit::R3);
   const uint32_t out = g_pad.mapper.apply(in, mapped_in);
   StoreU32(base, record + kRecordFlags, out);

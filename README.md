@@ -9,7 +9,7 @@
 > disc and its matching Title Update 8. The PC game, Complete Edition and
 > Episodes from Liberty City discs are unsupported.
 
-Version `0.1.0 alpha` · [Changes and known issues](CHANGELOG.md)
+Version `0.1.1 alpha` · [Changes and known issues](CHANGELOG.md)
 
 Explore Liberty City in standalone VR on Meta Quest 3 and Quest 3S. Look
 around on foot, aim with your hands and take the wheel in first person.
@@ -100,6 +100,11 @@ keep their own saves.
 | Fire or accelerate | Right trigger |
 | Enter or leave a car | Y |
 | Grab the wheel | Grip near the rim |
+| Phone | Tap X, on foot and in a vehicle |
+| In the phone | Right stick moves, A selects, B goes back |
+| Radio | Right stick left or right in a vehicle |
+| Headlights | Hold X in a vehicle |
+| Accept or pick up (LB in the game's hints) | Hold X on foot |
 | Swim | Arm strokes, or the left stick |
 | Take hold of a ladder, ledge or car door | Grip near it |
 | Pause | Tap the left Menu button |

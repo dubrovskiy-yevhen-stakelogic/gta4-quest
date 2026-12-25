@@ -180,6 +180,8 @@ struct Tuning {
   unsigned pumpDown{2}, pumpUp{1};
   unsigned crouchPulse{2};
   uint64_t inventoryHold{ms(500)};
+  // X held on foot: next weapon; LB ("accept", "pick up") while the holsters own both grips - no other button gives it then
+  uint32_t xHoldBit{bit::DpadRight};
   unsigned tapPulse{3};
   // GTA IV RunHold (lever, ours, not RDR1): pad A held from runOn down to runOff. false here = RDR1; runtime value =
   // debug.gta4.vr_act_run (kDefaultActRun).
@@ -295,7 +297,7 @@ class Mapper {
     }
     if (xPending_ && latch_[2].held && in.now >= xSince_ && in.now - xSince_ >= tuning.inventoryHold) {
       xPending_ = false;
-      latch_[2].out = bit::DpadRight;
+      latch_[2].out = tuning.xHoldBit;
       ++c.xHolds;
     } else if (xPending_ && falling[2]) {
       xPending_ = false;

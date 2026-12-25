@@ -113,7 +113,11 @@ QUEST_XR_EXPORT void GetGripTrigger(int hand, float* grip, float* trigger);
 constexpr uint32_t kDriveGrabL = 1u, kDriveGrabR = 2u, kDriveBandL = 4u, kDriveBandR = 8u;
 constexpr uint32_t kDriveHandbrakeLB = 16u, kDriveHandbrakeRB = 32u, kDriveOwnGrips = 64u;
 constexpr uint32_t kBikeLeanBack = 128u, kBikeLeanForward = 256u, kBikeGasShift = 16u;
+constexpr uint32_t kDrivePhoneCall = 1024u;  // = quest_drive_grip.h kPhoneCall
+constexpr uint32_t kDrivePhone = 512u;  // the phone is up in the vehicle: A and B are the phone's (quest_drive_grip.h kPhone)
 QUEST_XR_EXPORT void SetDriveOverride(bool on, float left_x, uint32_t hand_flags);
+// The phone and the radio on X / the right stick (quest_car_pad.h kVehicle ...; the player's update, 0 after 250 ms).
+QUEST_XR_EXPORT void SetCarPad(uint32_t flags);
 // skeleton thread, only while debug.gta4.vr_arm_2h 1: the support hand on a two-handed weapon. hand_flags = kDriveGrabL
 // (the left hand holds the fore-end: its LB is masked) | kDriveBandL (in the fore-end zone with a press able to
 // capture: such a squeeze is claimed like the wheel's, quest_drive_grip.h GripOwner). OR-ed into the wheel's flags;
@@ -126,6 +130,7 @@ QUEST_XR_EXPORT void SetSupportGrip(uint32_t hand_flags);
 // triggers are 0 (no hand holds the weapon: nothing fires / aims). Older than 250 ms = 0 (never called / HOLSTERS OFF =
 // the pad as before).
 QUEST_XR_EXPORT void SetHolsterGrip(uint32_t own_mask);
+QUEST_XR_EXPORT bool HolsterGrips();  // the holsters own both grips now (on foot, HOLSTERS on): no LB / RB from them
 // VR-MENU-NAV (game thread, gta4_input_hooks.cpp sub_828CCD60 -> quest/vr/gta4_vr_actions.cpp Gta4VrFrontendNote, every
 // pad poll): the poll's frontend word (quest_frontend_pad.h GameWord: upstream frontend_active / map_active / pause
 // visible / screen). GameFrontendWord = that word while younger than 250 ms, else 0 (never set = 0).

@@ -31,6 +31,7 @@
 #include "quest_head.h"
 #include "quest_ghost.h"  // GHOST BENCH (hooks of quest/vr/gta4_vr_ghost.cpp; nullptr = off)
 #include "quest_vr_input_hooks.h"  // C9 THROWABLES (hooks of quest/vr/gta4_vr_weapon.cpp; nullptr = off)
+#include "quest_car_pad.h"
 #include "quest_drive_grip.h"  // Driving (grip ownership, A -> handbrake while holding the wheel)
 #include "quest_frontend_pad.h"  // VR-MENU-NAV: the plain pad in the game's own menu (TouchPad::Read, ReadPad)
 #include "quest_stick_lift.h"  // VR parity C5: FREE RDR1 game dead-zone lift (std only)
@@ -887,6 +888,8 @@ struct State {
   std::atomic<bool> drive_on{false};
   std::atomic<float> drive_left_x{0.0f};
   std::atomic<uint32_t> drive_flags{0};
+  std::atomic<uint32_t> car_pad_flags{0};  // quest_car_pad.h
+  std::atomic<int64_t> car_pad_ms{0};
   std::atomic<int64_t> drive_ms{0};
   // The support hand's GripOwner flags (skeleton thread).
   std::atomic<uint32_t> support_flags{0};
@@ -4646,6 +4649,19 @@ class TouchPad {
     value = std::max(-1.0f, std::min(1.0f, value));
     return int16_t(value * 32767.0f);
   }
+  // debug.gta4.touch_inject <hex XInput mask>: A / B / X / Y as if pressed on the controllers (before every remap; pad_inject
+  // comes after them).
+  static uint16_t TouchInject() {
+    static int64_t next = 0;
+    static uint16_t mask = 0;
+    const int64_t now = SteadyMs();
+    if (now >= next) {
+      next = now + 100;
+      char text[PROP_VALUE_MAX] = {};
+      mask = __system_property_get("debug.gta4.touch_inject", text) > 0 ? uint16_t(std::strtoul(text, nullptr, 16)) : 0;
+    }
+    return mask;
+  }
   static uint8_t Trigger(float value) {
     return uint8_t(std::max(0.0f, std::min(1.0f, value)) * 255.0f + 0.5f);
   }
@@ -4812,9 +4828,10 @@ class TouchPad {
     // VR-MENU-NAV: the grips as LB / RB with no gameplay owner (wheel / holsters / support hand) - the menu pad's shoulders.
     const uint16_t real_shoulders = uint16_t((left_grip_ ? kLeftShoulder : 0) | (right_grip_ ? kRightShoulder : 0));
     uint16_t buttons = 0;
-    if (Bool(kBtnA)) buttons |= kA;
-    if (Bool(kBtnB)) buttons |= kB;
-    if (Bool(kBtnY)) buttons |= kY;
+    const uint16_t touch = TouchInject();  // unattended tests
+    if (Bool(kBtnA) || (touch & kA)) buttons |= kA;
+    if (Bool(kBtnB) || (touch & kB)) buttons |= kB;
+    if (Bool(kBtnY) || (touch & kY)) buttons |= kY;
     if (Bool(kL3)) buttons |= kLeftThumb;
     if (Bool(kR3)) buttons |= kRightThumb;
     // driving: a grip that holds the steering wheel is not LB / RB (LB = handbrake in a car). A squeeze whose edge sees
@@ -4838,6 +4855,7 @@ class TouchPad {
             drive_grip_[hand].Update(down[hand], (grip_flags & (kDriveBandL << hand)) != 0,
                                      (grip_flags & (kDriveGrabL << hand)) != 0, now_ms),
             drive_flags);
+      if (phone_grip_.Step(down[1], drive_flags)) masked[1] = true;  // the phone is in the right hand
       // WPN P1 HOLSTERS: on foot with HOLSTERS on, the grips draw / hold / put away weapons (RDR1): no LB / RB.
       const uint32_t holster_mask = HolsterGripMask();
       for (int hand = 0; hand < 2; ++hand)
@@ -4867,7 +4885,7 @@ class TouchPad {
         c1_grip_prev_[hand] = down[hand];
       }
     }
-    const bool x_pressed = Bool(kBtnX);
+    const bool x_pressed = Bool(kBtnX) || (touch & kX);
     XrVector2f left = Vector(kLStick);
     XrVector2f right = Vector(kRStick);
     {
@@ -4899,7 +4917,7 @@ class TouchPad {
         left.x = hand_script.stick[0];
         left.y = hand_script.stick[1];
       }
-      pad.connected = quest_stick::PadConnected(left_active, right_active, injecting) || hand_scripted;
+      pad.connected = quest_stick::PadConnected(left_active, right_active, injecting) || hand_scripted || touch;
     }
     const auto now = std::chrono::steady_clock::now();
     const bool menu = Bool(kMenu);
@@ -4935,6 +4953,12 @@ class TouchPad {
     // VR-MENU-NAV: the sticks of the menu pad (after the test injections and the MENU layer's mute, before any gameplay
     // remap below); the game-side VR (turn, locomotion, holsters) sees neutral sticks while the menu pad is sent.
     const XrVector2f left_menu = left, right_menu = right;
+    // The right stick as the D-pad (radio, the phone's menu): before Sticks(), so the VR turn does not see it either.
+    const int64_t car_age = SteadyMs() - S().car_pad_ms.load(std::memory_order_acquire);
+    const uint32_t car_pad =
+        !route && !raw_sticks && car_age >= 0 && car_age < 250 ? S().car_pad_flags.load(std::memory_order_relaxed) : 0u;
+    const uint16_t stick_dpad =
+        car_stick_.Step(car_pad, S().right_stick_turn.load(std::memory_order_relaxed), &right.x, &right.y);
     {
       S().stick[0].store(route ? 0.0f : left.x, std::memory_order_relaxed);
       S().stick[1].store(route ? 0.0f : left.y, std::memory_order_relaxed);
@@ -5021,6 +5045,7 @@ class TouchPad {
           return menu_took;
         });
     if (menu_took) {
+      car_x_.Lost(buttons);
       menu_trigger_carry_.Took(pad.left_trigger, pad.right_trigger);
       PadState idle;
       idle.connected = pad.connected;
@@ -5030,6 +5055,7 @@ class TouchPad {
     // triggers, the left stick snapped to one axis (not on the MAP page), the right stick with a radial dead zone, presses
     // held into the menu off until released. Outside the menu the route only tracks the edge (and returns the input).
     if (route) {
+      car_x_.Lost(buttons);
       quest_frontend_pad::MenuPad real;
       real.buttons = game_buttons;
       real.left_trigger = phys_lt;
@@ -5054,7 +5080,9 @@ class TouchPad {
     // VR MENU 2: a trigger still held from the menu (it changed a value there) reaches the game only after its release
     // (as PadRoute's MenuCarry does for the buttons): no shot / aim right after the menu closes.
     menu_trigger_carry_.Pass(&pad.left_trigger, &pad.right_trigger);
-    pad.buttons = game_buttons;
+    if (menu_held_ && menu && x_pressed) car_x_.Lost(kX);  // MENU + X (BACK): that X is spent until it is let go
+    const uint16_t pad_x = menu_held_ && menu ? game_buttons : car_x_.Step(car_pad, game_buttons, SteadyMs());
+    pad.buttons = uint16_t(pad_x | stick_dpad);
     return pad;
   }
 
@@ -5173,6 +5201,9 @@ class TouchPad {
   }
  private:
   bool left_grip_ = false, right_grip_ = false;
+  quest_drive_grip::PhoneGrip phone_grip_;
+  quest_car_pad::Stick car_stick_;
+  quest_car_pad::XButton car_x_;
   bool menu_held_ = false, menu_chord_ = false;
   std::chrono::steady_clock::time_point menu_down_{}, start_until_{};
 };
@@ -8843,6 +8874,10 @@ void GetGripTrigger(int hand, float* grip, float* trigger) {
   if (const GhostHooks* ghost = g_ghost_hooks.load(std::memory_order_acquire)) [[unlikely]]  // replay
     if (ghost->grip) ghost->grip(h, grip, trigger);
 }
+void SetCarPad(uint32_t flags) {
+  S().car_pad_flags.store(flags, std::memory_order_relaxed);
+  S().car_pad_ms.store(SteadyMs(), std::memory_order_release);
+}
 void SetDriveOverride(bool on, float left_x, uint32_t hand_flags) {
   State& s = S();
   s.drive_left_x.store(std::isfinite(left_x) ? std::clamp(left_x, -1.0f, 1.0f) : 0.0f, std::memory_order_relaxed);
@@ -8882,6 +8917,7 @@ void SetHolsterGrip(uint32_t own_mask) {  // WPN P1
   s.holster_mask.store(own_mask & 15u, std::memory_order_relaxed);
   s.holster_ms.store(SteadyMs(), std::memory_order_release);
 }
+bool HolsterGrips() { return (HolsterGripMask() & 3u) == 3u; }
 void SetScopeWeapon(int type, int hand) {  // Vr-scope
   State& s = S();
   s.scope_type.store(type, std::memory_order_relaxed);
@@ -10558,6 +10594,7 @@ int SessionState() { return 0; }
 HeadPose PaceReadHeadPose(const void*) { return {}; }
 void SetStickHeadRelative(bool, float) {}
 void SetRightStickTurn(bool) {}
+void SetCarPad(uint32_t) {}
 void SetStickDeadZoneLift(float, float) {}
 void Sticks(float out[4]) { out[0] = out[1] = out[2] = out[3] = 0.0f; }
 void GetGripTrigger(int, float* grip, float* trigger) {

@@ -42,6 +42,7 @@
 #include "gta4_vr_head_shadow_logic.h"
 #include "gta4_vr_head_show.h"
 #include "gta4_vr_head_show_logic.h"
+#include "gta4_vr_car_phone.h"
 #include "gta4_vr_player.h"
 #include "gta4_vr_view_mode.h"
 #include "quest_menu.h"
@@ -363,7 +364,11 @@ void Gta4VrHeadShadowAfter(const uint8_t* base) {
   g_saved_ms = NowMs();
 }
 
+void Gta4VrCarPhoneSkinned(const uint8_t* base);  // gta4_vr_ik.cpp
 extern "C" void sub_828CB038(PPCContext& ctx, uint8_t* base) {
+  if (gta4_vr_carphone::InHand() && ctx.r4.u32 &&
+      ctx.r4.u32 == gta4_quest_vr::g_player_skeleton.load(std::memory_order_relaxed)) [[unlikely]]
+    Gta4VrCarPhoneSkinned(base);  // statistics only
   // CUTSCENE FP: the cutscene Niko's bone buffer collapsed right before this build reads it (FIRST PERSON on his
   // head; off: one relaxed load + compare). Then the set is built as usual below (his skeleton is not the player's; a
   // "stale" verdict refuses outside gameplay first person).

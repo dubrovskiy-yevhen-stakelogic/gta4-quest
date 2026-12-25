@@ -42,6 +42,7 @@
 #include <sys/system_properties.h>
 
 #include "gta4_init.h"
+#include "gta4_vr_car_phone.h"
 #include "gta4_vr_bike.h"
 #include "gta4_vr_drive_gt2_hands.h"
 #include "gta4_vr_drive_gt2_map.h"
@@ -607,6 +608,20 @@ void Gta4VrDriveSkeleton(uint8_t* base, uint32_t skeleton) {
   }
 }
 
+// How far the fingers close around the phone, percent of the steering fist (debug.gta4.vr_car_phone_grip, default 60).
+static float PhoneGrip() {
+  static Clock::time_point next{};
+  static float grip = 0.6f;
+  const auto now = Clock::now();
+  if (now >= next) {
+    next = now + std::chrono::milliseconds(500);
+    char text[PROP_VALUE_MAX] = {};
+    const int pct = __system_property_get("debug.gta4.vr_car_phone_grip", text) > 0 ? std::atoi(text) : 60;
+    grip = float(std::clamp(pct, 0, 100)) * 0.01f;
+  }
+  return grip;
+}
+
 // Camera hook (gta4_vr_camera.cpp), every frame after the VR hands were published: the steering solver (GT2's
 // DrivingController by default, the grab latch + wheel solver with debug.gta4.vr_drive_solver 1) and feed A.
 // `head` = the first-person head point (world), the axis-sign reference.
@@ -718,6 +733,9 @@ void Gta4VrDriveCamera(uint8_t* base, const gta4_quest_vr::VrHands& hands, bool 
   // The grips every frame (the free hands close with the grip even when the wheel gate is shut; the GT2 feed's mask).
   // (VR bug 2: read before the sign watchdog, whose re-arm waits for both grips open.)
   for (int h = 0; h < 2; ++h) quest_xr::GetGripTrigger(h, &st.grip[h], nullptr);
+  // The phone in the hand (gta4_vr_car_phone.h): that hand is off the wheel / the handlebar whatever its grip does.
+  const bool phone_hand = gta4_vr_carphone::InHand();
+  if (phone_hand) st.grip[gta4_vr_carphone::kHand] = 0.0f;
   // Feed A sign watchdog (gta4_vr_drive_logic.h SignWatch): runs on the previous frame's output against this frame's
   // +4208; bad = gate bit 256 (the override is dropped, GT2 reset). VR bug 2: both grips open re-arm it
   // (gta4_vr_drive_gt2_map.h SignWatchRearm; vr_drive_sign_rearm 0: only VR DRIVE off and on, the old latch); a
@@ -938,6 +956,7 @@ void Gta4VrDriveCamera(uint8_t* base, const gta4_quest_vr::VrHands& hands, bool 
     }
     st.test.phase = th.phase;
   }
+  if (phone_hand) valid[gta4_vr_carphone::kHand] = false;  // GT2 lets go at once (TOGGLE grip mode too)
   if (gt2_solver) {
     // The GT2 steering, fed as GT2 feeds it (gta4_vr_drive_gt2_map.h): the latched wheel as GT2's authored cockpit
     // wheel, the hands in GT2's frame, the grip analogs, dt. Gate (Gt2Feed): open = GT2's Update; a short closed gate
@@ -958,6 +977,7 @@ void Gta4VrDriveCamera(uint8_t* base, const gta4_quest_vr::VrHands& hands, bool 
     float out = 0.0f;
     const bool ran = st.feed.Step(st.gt2, tc, gs, gate == 0, (gate & (1u | 256u)) != 0, dt, cfg.gate_hold, &out) ==
                      kGt2Ran;
+    if (phone_hand) st.feed.rearm[gta4_vr_carphone::kHand] = true;  // a grip still squeezed when it closes grabs nothing
     bool any = false;
     for (int h = 0; h < 2; ++h) {
       const bool held = st.gt2.Grabbed(h);
@@ -1047,7 +1067,9 @@ void Gta4VrDriveCamera(uint8_t* base, const gta4_quest_vr::VrHands& hands, bool 
   const uint32_t flags = (grab_l ? quest_xr::kDriveGrabL : 0u) | (grab_r ? quest_xr::kDriveGrabR : 0u) |
                          (st.band[0] ? quest_xr::kDriveBandL : 0u) | (st.band[1] ? quest_xr::kDriveBandR : 0u) |
                          (cfg.hb == 1 ? quest_xr::kDriveHandbrakeLB : cfg.hb == 2 ? quest_xr::kDriveHandbrakeRB : 0u) |
-                         (own_grips ? quest_xr::kDriveOwnGrips : 0u);
+                         (own_grips ? quest_xr::kDriveOwnGrips : 0u) |
+                         (!gta4_vr_carphone::ButtonsToPhone() ? 0u
+                          : quest_xr::kDrivePhone | (gta4_vr_carphone::g_call.load(std::memory_order_relaxed) ? quest_xr::kDrivePhoneCall : 0u));
   static BikeBars bars;
   if (kind == kVehBike && cfg.mode && first_person && control && driver && anchored && !menu &&
       pub.vehicle == veh && pub.bike_ms && SteadyMs() - pub.bike_ms < 200 &&
@@ -1065,7 +1087,7 @@ void Gta4VrDriveCamera(uint8_t* base, const gta4_quest_vr::VrHands& hands, bool 
     const unsigned old = bars.vehicle == veh ? bars.band : 0;
     const float bike = bars.Step(veh,pub.hand,p,st.grip,valid,rx,ry,quest_xr::menu::Setting("bike_gas",0) == 1);
     for (int h=0; h<2; ++h) if (bars.band & ~old & (1u<<h)) quest_xr::Pulse(h,.2f,12);
-    const uint32_t bike_flags = bars.held | (bars.band << 2) | quest_xr::kDriveOwnGrips |
+    const uint32_t bike_flags = bars.held | (bars.band << 2) | quest_xr::kDriveOwnGrips | (flags & (quest_xr::kDrivePhone | quest_xr::kDrivePhoneCall)) |
         (bars.lean < 0 ? quest_xr::kBikeLeanBack : bars.lean > 0 ? quest_xr::kBikeLeanForward : 0u) |
         (uint32_t(bars.throttle*255.f+.5f) << quest_xr::kBikeGasShift);
     quest_xr::SetDriveOverride(bars.held != 0, PadPrecomp(bike), bike_flags);
@@ -1086,6 +1108,13 @@ void Gta4VrDriveCamera(uint8_t* base, const gta4_quest_vr::VrHands& hands, bool 
     if (want && !seated) ++st.unseated;
     if (want && driveby) ++st.driveby;
     ik.active = FreeHandsActive(want, seated, driveby, &ik.handover);
+    // The phone in the hand where the free hands are off (passenger, bike, boat, helicopter, VR DRIVE OFF): only that arm
+    // follows its controller, the other stays the clip's. (g_prop is set only while seated.)
+    const bool phone_arm = phone_hand && !want && hands_menu != 0 && first_person && control && anchored;
+    if (phone_arm) {
+      ik.active = true;
+      ik.handover = false;
+    }
     if (ik.active) {
       ik.vehicle = veh;
       ik.wheel_ok = !(gate & (128u | 256u)) && st.latched.valid;
@@ -1116,7 +1145,8 @@ void Gta4VrDriveCamera(uint8_t* base, const gta4_quest_vr::VrHands& hands, bool 
         ik.rim_ok[h] = st.rim_ok[h];
         ik.rim_cw[h] = st.rim_cw[h];
         ik.grip[h] = st.grip[h];
-        if (!hands.valid[h]) continue;
+        if (phone_hand && h == gta4_vr_carphone::kHand) ik.grip[h] = PhoneGrip();  // fingers around it, not the open hand
+        if (!hands.valid[h] || (phone_arm && h != gta4_vr_carphone::kHand)) continue;
         ik.pos[h] = ToLocal(anchor, {hands.pos[h][0], hands.pos[h][1], hands.pos[h][2]});
         ik.x[h] = ToLocalDir(anchor, {hands.x[h][0], hands.x[h][1], hands.x[h][2]});
         ik.y[h] = ToLocalDir(anchor, {hands.y[h][0], hands.y[h][1], hands.y[h][2]});

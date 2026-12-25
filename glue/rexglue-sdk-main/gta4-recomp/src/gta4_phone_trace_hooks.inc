@@ -7,6 +7,13 @@ extern "C" void sub_8267D340(PPCContext& ctx, uint8_t* base) {
   __imp__sub_8267D340(ctx, base);
 }
 extern "C" void sub_82174AD8(PPCContext& ctx, uint8_t* base) {
+  // PHONE IN THE HAND IN A VEHICLE (quest/vr/gta4_vr_car_phone.h): the hand phone is really at the wrist now, so the separate
+  // on-screen one is not built. The title leaves this function the same way while paused (byte 0x82BFA144); its caller does
+  // not read r3. PHONE_SCREEN is another phase (sub_8235E468) and keeps running.
+  if (gta4_vr_carphone::Shown() && gta4_quest_vr::g_first_person.load(std::memory_order_relaxed)) {
+    gta4_vr_carphone::g_hud_skips.fetch_add(1, std::memory_order_relaxed);
+    return;
+  }
   MaybeArmPhoneTrace(base);
   ScopedPhoneTrace scope(PhoneTraceScope::kPhoneBuilder, base, ctx.r3.u32, uint32_t(ctx.lr));
   __imp__sub_82174AD8(ctx, base);
@@ -69,6 +76,8 @@ extern "C" void sub_8235E468(PPCContext& ctx, uint8_t* base) {
   __imp__sub_8235E468(ctx, base);
 }
 extern "C" void sub_8235DDD8(PPCContext& ctx, uint8_t* base) {
+  if (gta4_vr_carphone::InHand() && LoadU32(base, ctx.r3.u32 + 2352) == LoadU32(base, 0x831D4DDC))
+    gta4_vr_carphone::g_screens.fetch_add(1, std::memory_order_relaxed);
   ScopedPhoneTrace scope(PhoneTraceScope::kScript2DPopulation, base, ctx.r3.u32, uint32_t(ctx.lr));
   if (PhoneCaptureActive())
     PhoneTraceLog("script2d-population", fmt::format("run={} occurrence={} phase={:08X} population-id={} phone-id={}",

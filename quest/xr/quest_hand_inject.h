@@ -612,6 +612,14 @@ inline const Key kScopeLt[] = {
     {55000, false, "", {QHI_REST_L(0.f), QHI_H(true, .00f, .08f, .14f, 0.f, 60.f, 0.f, 0.f)}, {}},
     {56000, true, "end", {QHI_REST_L(0.f), QHI_REST_R(0.f)}, {}},
 };
+// PHONE IN THE HAND IN A VEHICLE: the right hand holds it in front of the face, 12 s still, then moves with the grip squeezed
+// (it must not grab the wheel). Loop it by setting another name in between.
+inline const Key kCarPhone[] = {
+    {0, false, "still", {QHI_REST_L(0.f), QHI_H(true, .12f, -.20f, -.40f, 0.f, -20.f, 0.f, 0.f)}, {}},
+    {12000, true, "move", {QHI_REST_L(0.f), QHI_H(true, .12f, -.20f, -.40f, 0.f, -20.f, 1.f, 0.f)}, {}},
+    {18000, true, "", {QHI_REST_L(0.f), QHI_H(true, -.05f, -.15f, -.36f, 25.f, -10.f, 1.f, 0.f)}, {}},
+    {24000, false, "end", {QHI_REST_L(0.f), QHI_H(true, .12f, -.20f, -.40f, 0.f, -20.f, 0.f, 0.f)}, {}},
+};
 #undef QHI_L_EYE_LT
 #undef QHI_L_EYE
 #undef QHI_R_EYE
@@ -628,13 +636,14 @@ template <size_t N>
 constexpr Script Make(const char* name, const Key (&k)[N]) {
   return Script{name, k, int(N)};
 }
-inline const std::array<Script, 17>& Scripts() {
-  static const std::array<Script, 17> s{{Make("rest", kRest), Make("draw_left", kDrawLeft), Make("draw_left_only", kDrawLeftOnly),
+inline const std::array<Script, 18>& Scripts() {
+  static const std::array<Script, 18> s{{Make("rest", kRest), Make("draw_left", kDrawLeft), Make("draw_left_only", kDrawLeftOnly),
                                          Make("two_hand", kTwoHand), Make("walk_2h", kWalkTwoHand), Make("toss", kToss),
                                          Make("face", kFace), Make("toss_long", kTossLong),
                                          Make("two_hand_release", kTwoHandRelease), Make("scope", kScope),
                                          Make("scope_lt", kScopeLt), Make("face_ak", kFaceAk), Make("swim", kSwim),
-                                         Make("sink", kSink), Make("ledge", kLedge), Make("ladder", kLadder), Make("door", kDoor)}};
+                                         Make("sink", kSink), Make("ledge", kLedge), Make("ladder", kLadder), Make("door", kDoor),
+                                         Make("car_phone", kCarPhone)}};
   return s;
 }
 // The script of a prop value ("" / "off" / unknown = -1).

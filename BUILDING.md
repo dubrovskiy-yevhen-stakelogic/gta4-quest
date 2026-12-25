@@ -109,15 +109,15 @@ Generate the installable catalog patch from the signed artifact.
 
 ```bash
 python tools/kit/hub.py C:/src/vr-mods-hub \
-  --apk C:/releases/gta4-quest-0.1.0.apk \
-  --pack C:/releases/VRMods-gta4-quest-0.1.0.vrmod --signer "$RELEASE_CERT_SHA256" \
+  --apk C:/releases/gta4-quest-0.1.1.apk \
+  --pack C:/releases/VRMods-gta4-quest-0.1.1.vrmod --signer "$RELEASE_CERT_SHA256" \
   --build-tools "$ANDROID_HOME/build-tools/35.0.0" --out out/hub-release.patch
 ```
 
 The tool checks the release certificate against the independently supplied
 SHA-256, package, build type, version and filename. It records the Android
 version, certificate fingerprint and digest of the `.vrmod` for Hub verification.
-The release tag is `v0.1.0` for version `0.1.0`. Applying the patch, building
+The release tag is `v0.1.1` for version `0.1.1`. Applying the patch, building
 and releasing the Hub, and publishing the `.vrmod` are separate steps.
 Test first install, a rejected input, launch, save and in-place update on
 a headset before announcing availability.

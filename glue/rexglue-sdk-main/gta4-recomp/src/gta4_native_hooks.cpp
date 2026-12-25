@@ -6,6 +6,7 @@
 #include "quest_appsw_actors.h"  // AppSW actor / vehicle motion vectors (sub_8267D528 below)
 #include "vr/gta4_water_rings.h"  // WATER RINGS 1224 (sub_8234A600 below)
 #include "fade/fade_lut.h"  // SHORT FADE 1224 (QuestFadeOnPresent below)
+#include "vr/gta4_vr_car_phone.h"
 #include "vr/gta4_vr_player.h"   // ... PLAYER RIG: g_player_ped / PedPointer (which ped of the set is the player's)
 #include "quest_m61.h"  // instrumentation: the timeline's guest_present stamp (quest/xr/xr_m61.inc)
 #include "quest_menu.h"

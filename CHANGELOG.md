@@ -1,5 +1,17 @@
 # GTA IV VR for Quest
 
+## 0.1.1 alpha
+
+- The phone works in vehicles: Niko holds it in his right hand, as on foot. In
+  0.1.0 it opened outside the view.
+- New controls in a vehicle, no more MENU with the left stick: tap X for the
+  phone, push the right stick left or right for the radio, hold X for the
+  lights. In the phone, in a vehicle and on foot, the right stick moves, A
+  selects and B goes back.
+- Hold X on foot for LB, the button the game asks for to accept or pick up
+  something. With the holsters on, no button gave it before.
+- On foot the second, on-screen phone no longer shows in the corner of the view.
+
 ## 0.1.0 alpha
 
 - First standalone release for Quest 3 and Quest 3S with the VR camera, Touch
